@@ -1,0 +1,1992 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Power and Politics — World Map</title>
+<meta name="claude:search" content="Power and Politics, a turn-based strategy game on a procedurally generated fantasy world map. You lead one of twenty tribes and each turn choose to trade, attack, ally, isolate or pass, while nineteen computer tribes do the same; population is the score. Shows a muted atlas map with resource badges, a crowned gold-outlined player nation, a leaderboard and a chronicle of events. Similar to a light grand-strategy or diplomacy board game.">
+<style>
+:root{color-scheme:dark;--bg:#0d2a2e;--bg2:#12363b;--line:#24525a;--ink:#eaf2ef;--mute:#a9c3c0;--acc:#ffb4a2;--gold:#e8b93a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 24px;padding:12px max(2vw,16px)}
+h1{font:600 clamp(26px,3vw,36px)/1.05 "Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;margin:0}
+.status{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;margin-top:4px;font-size:14px;color:var(--mute)}
+#turn{font-weight:700;color:var(--ink);background:rgba(255,255,255,.08);padding:2px 9px;border-radius:6px}
+#mystat b{color:var(--ink);margin-right:4px}
+.crown{width:18px;height:13px;vertical-align:-1px;margin-right:4px;flex:none}
+.up{color:#9be0a9}.down{color:#ff9c8f}
+.ctl{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ctl label{font-size:14px;color:var(--mute)}
+input,select{font:16px/1.2 system-ui,sans-serif;background:var(--bg2);color:var(--ink);border:1px solid var(--line);border-radius:8px;height:44px;padding:0 10px}
+#seed{width:8.5em;font-family:ui-monospace,Menlo,Consolas,monospace}
+button{font:600 15px/1 system-ui,sans-serif;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg2);color:var(--ink);cursor:pointer}
+button:hover:not(:disabled){border-color:var(--mute)}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.pri{background:var(--acc);color:#2a1410;border-color:var(--acc)}
+button.wide{width:100%;margin-top:12px}
+button:focus-visible,input:focus-visible,select:focus-visible,.row:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:16px;padding:0 max(2vw,16px) 16px;min-height:0}
+#left{display:flex;flex-direction:column;gap:8px;min-height:0}
+#wrap{position:relative;min-height:0;flex:1;display:flex;align-items:center;justify-content:center}
+#map{display:block;border-radius:10px;box-shadow:0 10px 40px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.08);cursor:pointer;touch-action:manipulation}
+#tip{position:absolute;pointer-events:none;background:rgba(14,30,33,.95);border:1px solid var(--line);border-radius:8px;padding:8px 11px;font-size:13px;line-height:1.45;max-width:270px;display:none;z-index:2;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+#tip b{font:600 16px "Palatino Linotype",Palatino,Georgia,serif;display:block}
+#tip span{color:var(--mute)}#tip .warn{color:#ff9c8f;font-style:normal}#tip .tgtnote{color:var(--acc)}
+#legend{display:flex;flex-wrap:wrap;gap:2px 14px;align-items:center;font-size:13px;color:var(--mute)}
+#legend .grp{display:flex;flex-wrap:wrap;gap:2px 9px;align-items:center}
+#legend .grp>b{color:var(--ink);font-weight:600}
+#legend label{display:inline-flex;align-items:center;gap:6px;color:var(--ink);cursor:pointer;min-height:30px}
+#legend input{width:18px;height:18px;accent-color:var(--acc)}
+.rb{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:16px;padding:0 3px;border-radius:5px;font:700 10.5px/1 system-ui,sans-serif;color:#fff;margin-right:4px;vertical-align:-3px}
+.c-staple{background:#4c8a4f}.c-delicacy{background:#a9466e}.c-strategic{background:#56677a}.c-precious{background:#caa12a;color:#2a2005}.c-fail{background:#c23b2e}.c-pop{background:#2b2722;border:1px solid #d8d2c4}
+.hatch{display:inline-block;width:22px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:4px;background:repeating-linear-gradient(135deg,rgba(194,59,46,.85) 0 2px,#d9c9a8 2px 6px)}
+.hatch.fogk{background:repeating-linear-gradient(135deg,#6e7276 0 2px,#c4c6c8 2px 6px)}
+details{margin-top:8px}summary{cursor:pointer;font-size:14px;color:var(--mute);min-height:28px}
+#chron{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:8px 12px;height:150px;display:flex;flex-direction:column;flex:none}
+#chron h3{margin:0 0 4px}
+#log{list-style:none;margin:0;padding:0;overflow:auto;font-size:14px;line-height:1.45;flex:1}
+#log li{padding:2px 0;border-bottom:1px solid rgba(255,255,255,.04)}
+#log li b{color:var(--mute);font-weight:600;margin-right:6px;font-size:13px}
+#log li.p{color:#ffe7c2}#log li.k-war::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#e06a5a;margin-right:6px}
+#log li.k-ally::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#9db7f0;margin-right:6px}
+#log li.k-trade::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#8fd19e;margin-right:6px}
+#log li.k-fall::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#999;margin-right:6px}
+aside{background:var(--bg2);border-radius:10px;padding:14px;overflow:auto;min-height:0;border:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+aside h2,.dlg h2{font:600 22px/1.15 "Palatino Linotype",Palatino,Georgia,serif;margin:0 0 4px;display:flex;align-items:center;gap:8px}
+h3{font-size:13px;font-weight:600;color:var(--mute);margin:10px 0 6px}
+.card{border:1px solid var(--line);border-radius:10px;padding:12px;background:rgba(0,0,0,.12)}
+.card.mine{border-color:rgba(232,185,58,.6);box-shadow:inset 0 0 0 1px rgba(232,185,58,.2)}
+.sw{width:14px;height:14px;border-radius:4px;flex:none;border:1px solid rgba(0,0,0,.35);display:inline-block;vertical-align:-2px;margin-right:6px}
+.sub{color:var(--mute);font-size:14px;margin:0}
+.sub.tal{color:var(--ink);margin-top:8px}
+.fogmsg{font-size:14px;margin:8px 0 0;color:#cfd3d6}
+.big{display:flex;gap:16px;margin-top:10px;flex-wrap:wrap}
+.big div{font-size:13px;color:var(--mute)}
+.big strong{display:block;font-size:22px;color:var(--ink);line-height:1.15}
+.need{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.need span{padding:5px 9px;border-radius:8px;font-size:14px;border:1px solid var(--line)}
+.need .ok{background:rgba(143,209,158,.16);border-color:rgba(143,209,158,.5)}
+.need .no{color:var(--mute);border-style:dashed}
+.need .bad{background:rgba(194,59,46,.22);border-color:#c23b2e;color:#ffd0c8}
+.res{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:3px 8px;align-items:center;font-size:14px;margin-top:8px}
+.res em{font-style:normal;color:var(--mute);text-align:right}
+.acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.acts button{padding:0 6px}.acts button.on{background:#f2e6c9;color:#231d17;border-color:#f2e6c9}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:14px/1.1 system-ui,sans-serif;display:inline-flex;align-items:center;padding:6px 10px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid var(--line);min-height:36px}
+.chip.on{border-color:var(--acc);background:rgba(255,180,162,.18)}
+.chip small{color:var(--mute);margin-left:4px}
+.trade{display:grid;gap:4px;margin-top:10px}.trade label{font-size:13px;color:var(--mute)}
+.none{color:var(--mute);font-size:14px}
+.hint{font-size:13px;color:var(--mute);margin:8px 0 0}
+.rows{display:grid;gap:1px}
+.row{display:grid;grid-template-columns:20px minmax(0,1fr) 60px 48px;align-items:center;gap:6px;padding:4px 6px;border-radius:6px;cursor:pointer;font-size:14px}
+.row:hover{background:rgba(255,255,255,.07)}
+.row.me{background:rgba(232,185,58,.14);box-shadow:inset 2px 0 0 var(--gold)}
+.row.hd{cursor:default;font-size:12px;color:var(--mute)}.row.hd:hover{background:none}
+.row .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row .nm small{color:var(--mute)}
+.row .rk{color:var(--mute);font-size:13px;text-align:right}
+.row em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+.sted{display:flex;gap:3px}
+.sted i{width:17px;height:17px;border-radius:4px;font:700 10.5px/15px system-ui,sans-serif;text-align:center;font-style:normal;border:1px solid var(--line);color:var(--mute)}
+.sted i.y{background:rgba(143,209,158,.25);border-color:rgba(143,209,158,.6);color:#d9f5df}
+.sted i.x{background:rgba(194,59,46,.35);border-color:#c23b2e;color:#ffd0c8}
+#modal{position:fixed;inset:0;background:rgba(4,14,16,.6);display:flex;align-items:center;justify-content:center;z-index:10;padding:16px}
+#modal[hidden]{display:none}
+.dlg{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:20px;max-width:440px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.5);max-height:90vh;overflow:auto}
+.dlg p{margin:6px 0 12px}
+.btns{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}aside{overflow:visible}html,body{height:auto}.ctl{margin-left:0}#wrap{flex:none}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Power and Politics</h1>
+    <div class="status"><span id="turn"></span><span id="mystat"></span></div>
+  </div>
+  <div class="ctl">
+    <label for="seed">Seed</label>
+    <input id="seed" type="text" spellcheck="false" autocomplete="off">
+    <button id="go" type="button">Load seed</button>
+    <button id="copy" type="button">Copy link</button>
+    <button id="new" class="pri" type="button">New game</button>
+  </div>
+</header>
+<main>
+  <div id="left">
+    <div id="wrap"><canvas id="map" aria-label="World map"></canvas><div id="tip"></div></div>
+    <div id="legend"></div>
+    <section id="chron"><h3>Chronicle</h3><ul id="log" aria-live="polite"></ul></section>
+  </div>
+  <aside><div id="me"></div><div id="act"></div><div id="info"></div><div id="board"></div></aside>
+</main>
+<div id="modal" hidden></div>
+<script>
+{
+/* ======================================================================
+   GENERATION — pure, DOM-free. generateWorld(seed) -> world data model.
+   ====================================================================== */
+const GRID_W = 360, GRID_H = 225, TERRITORY_COUNT = 20;
+
+function makeRng(seedStr) {
+  let h1 = 1779033703, h2 = 3144134277, h3 = 1013904242, h4 = 2773480762;
+  for (let i = 0; i < seedStr.length; i++) {
+    const k = seedStr.charCodeAt(i);
+    h1 = h2 ^ Math.imul(h1 ^ k, 597399067); h2 = h3 ^ Math.imul(h2 ^ k, 2869860233);
+    h3 = h4 ^ Math.imul(h3 ^ k, 951274213); h4 = h1 ^ Math.imul(h4 ^ k, 2716044179);
+  }
+  let a = (h1 ^ h2 ^ h3 ^ h4) >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function makeNoise(rng) {
+  const perm = new Uint8Array(512), vals = new Float32Array(256);
+  const p = Array.from({ length: 256 }, (_, i) => i);
+  for (let i = 255; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; }
+  for (let i = 0; i < 512; i++) perm[i] = p[i & 255];
+  for (let i = 0; i < 256; i++) vals[i] = rng();
+  const fade = t => t * t * (3 - 2 * t);
+  function n2(x, y) {
+    const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+    const X = xi & 255, Y = yi & 255;
+    const a = vals[perm[perm[X] + Y]], b = vals[perm[perm[X + 1] + Y]];
+    const c = vals[perm[perm[X] + Y + 1]], d = vals[perm[perm[X + 1] + Y + 1]];
+    const u = fade(xf), v = fade(yf);
+    return (a + (b - a) * u) + ((c + (d - c) * u) - (a + (b - a) * u)) * v;
+  }
+  return function fbm(x, y, oct = 5) {
+    let s = 0, amp = 1, f = 1, norm = 0;
+    for (let o = 0; o < oct; o++) { s += amp * n2(x * f + o * 17.3, y * f - o * 9.1); norm += amp; amp *= 0.5; f *= 2.03; }
+    return s / norm;
+  };
+}
+
+class Heap {
+  constructor(cap = 1024) { this.k = new Float64Array(cap); this.v = new Int32Array(cap); this.n = 0; }
+  push(k, v) {
+    if (this.n === this.k.length) {
+      const k2 = new Float64Array(this.n * 2), v2 = new Int32Array(this.n * 2);
+      k2.set(this.k); v2.set(this.v); this.k = k2; this.v = v2;
+    }
+    let i = this.n++;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (this.k[p] <= k) break;
+      this.k[i] = this.k[p]; this.v[i] = this.v[p]; i = p;
+    }
+    this.k[i] = k; this.v[i] = v;
+  }
+  pop() {
+    const topV = this.v[0]; this.topK = this.k[0];
+    const k = this.k[--this.n], v = this.v[this.n];
+    let i = 0;
+    for (;;) {
+      let c = 2 * i + 1;
+      if (c >= this.n) break;
+      if (c + 1 < this.n && this.k[c + 1] < this.k[c]) c++;
+      if (this.k[c] >= k) break;
+      this.k[i] = this.k[c]; this.v[i] = this.v[c]; i = c;
+    }
+    this.k[i] = k; this.v[i] = v;
+    return topV;
+  }
+}
+
+// 4-connected components of cells where pred(i) is true
+function components(W, H, pred) {
+  const N = W * H, lab = new Int32Array(N).fill(-1), sizes = [], edge = [];
+  const q = new Int32Array(N);
+  for (let s = 0; s < N; s++) {
+    if (lab[s] !== -1 || !pred(s)) continue;
+    const id = sizes.length; let qh = 0, qt = 0, sz = 0, e = false;
+    lab[s] = id; q[qt++] = s;
+    while (qh < qt) {
+      const c = q[qh++]; sz++;
+      const x = c % W, y = (c / W) | 0;
+      if (x === 0 || y === 0 || x === W - 1 || y === H - 1) e = true;
+      if (x > 0 && lab[c - 1] === -1 && pred(c - 1)) { lab[c - 1] = id; q[qt++] = c - 1; }
+      if (x < W - 1 && lab[c + 1] === -1 && pred(c + 1)) { lab[c + 1] = id; q[qt++] = c + 1; }
+      if (y > 0 && lab[c - W] === -1 && pred(c - W)) { lab[c - W] = id; q[qt++] = c - W; }
+      if (y < H - 1 && lab[c + W] === -1 && pred(c + W)) { lab[c + W] = id; q[qt++] = c + W; }
+    }
+    sizes.push(sz); edge.push(e);
+  }
+  return { lab, sizes, edge };
+}
+
+// Chamfer distance transform: distance (in cells) to nearest source cell
+function distanceTransform(W, H, isSource) {
+  const N = W * H, d = new Float32Array(N), D = 1.4142;
+  for (let i = 0; i < N; i++) d[i] = isSource(i) ? 0 : 1e9;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x; let v = d[i];
+    if (x > 0) v = Math.min(v, d[i - 1] + 1);
+    if (y > 0) {
+      v = Math.min(v, d[i - W] + 1);
+      if (x > 0) v = Math.min(v, d[i - W - 1] + D);
+      if (x < W - 1) v = Math.min(v, d[i - W + 1] + D);
+    }
+    d[i] = v;
+  }
+  for (let y = H - 1; y >= 0; y--) for (let x = W - 1; x >= 0; x--) {
+    const i = y * W + x; let v = d[i];
+    if (x < W - 1) v = Math.min(v, d[i + 1] + 1);
+    if (y < H - 1) {
+      v = Math.min(v, d[i + W] + 1);
+      if (x < W - 1) v = Math.min(v, d[i + W + 1] + D);
+      if (x > 0) v = Math.min(v, d[i + W - 1] + D);
+    }
+    d[i] = v;
+  }
+  return d;
+}
+
+function makeNamer(rng) {
+  const on = ['Ar','Bel','Cor','Dra','El','Fen','Gal','Hal','Ist','Kar','Lor','Mor','Nar','Ost','Pel','Quen','Ros','Sar','Tal','Ul','Val','Ves','Yr','Zan','Ash','Bryn','Cael','Dun','Esk','Thar','Vel','Myr','Ker','Sol','Ivr','Orm','Tor','Gil','Hed','Lun','Mar','Sev','Brae','Cul','Rhen','Aud','Ber','Kas','Nim','Sket','Wyn','Oss'];
+  const mid = ['a','e','i','o','u','an','ar','el','en','is','or','ul','ir','ad','eth','ov','am','ur'];
+  const end = ['ia','or','heim','dor','mark','ane','oth','ara','ovia','grad','mere','wick','esh','holt','ach','ene','yr','is','une','avia','ond','ost','ith','enor','ium','ell','ant','ira','ova','gard'];
+  const seaEnd = ['n','r','th','s','l','m','ra','ne','ys','is','en','ar','or'];
+  const pick = a => a[Math.floor(rng() * a.length)];
+  const used = new Set();
+  const tidy = s => s.replace(/([aeiou])\1+/g, '$1').replace(/([^aeiou])\1\1+/g, '$1$1');
+  function word(sea) {
+    for (let t = 0; t < 60; t++) {
+      const a = pick(on), e = sea ? pick(seaEnd) : pick(end);
+      const needV = /[^aeiouy]$/i.test(a) && /^[^aeiouy]/i.test(e) && (sea || e.length < 3);
+      let w = a + (needV || rng() < 0.4 ? pick(mid.filter(m => !needV || /[aeiou]$/.test(m))) : '') + e;
+      if (e.toLowerCase().startsWith(a.toLowerCase().slice(-2))) continue;
+      w = tidy(w.toLowerCase()); w = w[0].toUpperCase() + w.slice(1);
+      if (w.length < 4 || w.length > 10 || used.has(w)) continue;
+      used.add(w); return w;
+    }
+    const w = pick(on) + Math.floor(rng() * 90 + 10); used.add(w); return w;
+  }
+  return {
+    territory(isIsland) {
+      const w = word(false), r = rng();
+      if (isIsland && r < 0.4) return rng() < 0.5 ? w + ' Isle' : 'Isles of ' + w;
+      if (r < 0.12) return pick(['Free', 'Old', 'New', 'Upper', 'Lower', 'High', 'Greater']) + ' ' + w;
+      if (r < 0.22) return w + ' ' + pick(['March', 'Reach', 'Vale', 'Hold', 'Coast', 'Marches']);
+      return w;
+    },
+    landmass(kind) { const w = word(true); return kind === 'continent' ? w : w + ' Island'; },
+    sea(kind) {
+      const w = word(true);
+      if (kind === 'ocean') return (rng() < 0.5 ? 'The ' : '') + w + ' Ocean';
+      if (kind === 'lake') return rng() < 0.5 ? 'Lake ' + w : w + ' Mere';
+      if (kind === 'gulf') return rng() < 0.5 ? 'Gulf of ' + w : w + ' Bay';
+      return rng() < 0.5 ? 'Sea of ' + w : w + ' Sea';
+    }
+  };
+}
+
+function hsl2hex(h, s, l) {
+  s /= 100; l /= 100;
+  const f = n => { const k = (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+    const c = l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); return Math.round(c * 255).toString(16).padStart(2, '0'); };
+  return '#' + f(0) + f(8) + f(4);
+}
+
+function tryWorld(rng, W, H, force) {
+  const N = W * H, A = W / H;
+  const fbmA = makeNoise(rng), fbmB = makeNoise(rng), fbmC = makeNoise(rng);
+
+  // --- 1. elevation: continent blobs + islands + domain-warped fBm -------
+  const nCont = 2 + Math.floor(rng() * 4);
+  const blobs = [];
+  for (let i = 0; i < nCont; i++) {
+    let best = null;
+    for (let t = 0; t < 40; t++) {
+      const r = (0.16 + rng() * 0.18) * (nCont <= 2 ? 1.25 : nCont >= 5 ? 0.8 : 1);
+      const c = { x: 0.14 * A + rng() * 0.72 * A, y: 0.2 + rng() * 0.6, rx: r * (0.75 + rng() * 0.7), ry: r * (0.6 + rng() * 0.5), rot: rng() * Math.PI, w: 1 };
+      let minGap = Infinity;
+      for (const b of blobs) minGap = Math.min(minGap, Math.hypot(b.x - c.x, b.y - c.y) - 0.9 * (Math.max(b.rx, b.ry) + Math.max(c.rx, c.ry)) * 0.75);
+      if (!best || minGap > best.gap) best = { c, gap: minGap };
+      if (minGap > 0.06) break;
+    }
+    blobs.push(best.c);
+    // lobes give peninsulas and irregular outlines
+    const lobes = 1 + Math.floor(rng() * 3), c0 = best.c;
+    for (let l = 0; l < lobes; l++) {
+      const ang = rng() * Math.PI * 2, dd = (0.5 + rng() * 0.5) * Math.max(c0.rx, c0.ry);
+      const r = Math.max(c0.rx, c0.ry) * (0.35 + rng() * 0.3);
+      blobs.push({ x: c0.x + Math.cos(ang) * dd, y: c0.y + Math.sin(ang) * dd, rx: r * (0.7 + rng() * 0.6), ry: r * (0.6 + rng() * 0.5), rot: rng() * Math.PI, w: 0.95 });
+    }
+  }
+  const nIsl = 3 + Math.floor(rng() * 5);
+  for (let i = 0; i < nIsl; i++) {
+    const r = 0.035 + rng() * 0.05;
+    blobs.push({ x: 0.08 * A + rng() * 0.84 * A, y: 0.1 + rng() * 0.8, rx: r * (0.7 + rng() * 0.6), ry: r * (0.7 + rng() * 0.6), rot: rng() * Math.PI, w: 0.8 });
+  }
+  const elev = new Float32Array(N);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const ux = x / H, uy = y / H;
+    const wx = ux + 0.22 * (fbmB(ux * 2.6 + 3.1, uy * 2.6 + 7.7, 4) - 0.5);
+    const wy = uy + 0.22 * (fbmB(ux * 2.6 - 5.4, uy * 2.6 + 1.9, 4) - 0.5);
+    let m = -1;
+    for (const b of blobs) {
+      const dx = wx - b.x, dy = wy - b.y, c = Math.cos(b.rot), s = Math.sin(b.rot);
+      const qx = (dx * c + dy * s) / b.rx, qy = (-dx * s + dy * c) / b.ry;
+      m = Math.max(m, (1 - Math.sqrt(qx * qx + qy * qy)) * b.w);
+    }
+    let e = 0.58 * m + 0.6 * (fbmA(ux * 3.2, uy * 3.2, 6) - 0.5) + 0.26 * (fbmA(ux * 13, uy * 13, 4) - 0.5);
+    const ed = Math.min(x, W - 1 - x, y, H - 1 - y) / H;
+    if (ed < 0.07) e -= 0.9 * Math.pow(1 - ed / 0.07, 2);
+    elev[i(x, y)] = e;
+  }
+  function i(x, y) { return y * W + x; }
+  const landFrac = 0.29 + rng() * 0.08;
+  const sorted = Float32Array.from(elev).sort();
+  const seaLevel = sorted[Math.floor(N * (1 - landFrac))];
+  const land = new Uint8Array(N);
+  for (let c = 0; c < N; c++) land[c] = elev[c] > seaLevel ? 1 : 0;
+  { // majority smoothing removes one-cell necks and pinholes
+    const l2 = new Uint8Array(N);
+    for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+      let n = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) n += land[(y + dy) * W + x + dx];
+      l2[y * W + x] = n >= 5 ? 1 : 0;
+    }
+    land.set(l2);
+  }
+
+  // --- 2. clean up: fill small lakes, drop specks, cap landmass count -----
+  const MIN_ISLAND = 150, MIN_T = 150, LAKE_MIN = 380, MAX_LM = 9;
+  let wc = components(W, H, c => !land[c]);
+  for (let c = 0; c < N; c++) if (!land[c]) { const k = wc.lab[c]; if (!wc.edge[k] && wc.sizes[k] < LAKE_MIN) land[c] = 1; }
+  let lc = components(W, H, c => land[c] === 1);
+  let order = lc.sizes.map((s, k) => k).filter(k => lc.sizes[k] >= MIN_ISLAND).sort((a, b) => lc.sizes[b] - lc.sizes[a]).slice(0, MAX_LM);
+  const keep = new Int16Array(lc.sizes.length).fill(-1);
+  order.forEach((k, j) => keep[k] = j);
+  const lm = new Int16Array(N).fill(-1);
+  for (let c = 0; c < N; c++) if (land[c]) { const j = keep[lc.lab[c]]; if (j < 0) land[c] = 0; else lm[c] = j; }
+  for (let c = 0; c < N; c++) {
+    if (land[c] && elev[c] <= seaLevel) elev[c] = seaLevel + 0.015;
+    if (!land[c] && elev[c] > seaLevel) elev[c] = seaLevel - 0.015;
+  }
+  const lmArea = order.map(k => lc.sizes[k]);
+  const landTotal = lmArea.reduce((a, b) => a + b, 0);
+  const isContinent = lmArea.map(a => a >= 0.07 * landTotal);
+  const nC = isContinent.filter(Boolean).length, nI = lmArea.length - nC;
+  if (!force && (nC < 2 || nC > 5 || nI < 2 || landTotal < 0.22 * N || landTotal > 0.45 * N)) return null;
+  if (lmArea.length > TERRITORY_COUNT || landTotal < TERRITORY_COUNT * MIN_T * 1.5) return null;
+
+  // --- 3. allocate 20 territories across landmasses (D'Hondt with caps) ---
+  const nT = lmArea.map(() => 1);
+  for (let left = TERRITORY_COUNT - lmArea.length; left > 0; left--) {
+    let bj = -1, bq = -1;
+    lmArea.forEach((a, j) => { const cap = Math.floor(a / (MIN_T * 2.4)); if (nT[j] < cap && a / (nT[j] + 1) > bq) { bq = a / (nT[j] + 1); bj = j; } });
+    if (bj < 0) return null;
+    nT[bj]++;
+  }
+
+  // --- 4. partition each landmass with weighted, noisy multi-source growth
+  const landDist = distanceTransform(W, H, c => !land[c]);
+  const cost = new Float32Array(N);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const c = i(x, y);
+    if (!land[c]) continue;
+    const r = fbmC(x / H * 9, y / H * 9, 4);
+    cost[c] = 0.35 + 2.6 * r * r + 1.6 * Math.max(0, Math.min(1, (elev[c] - seaLevel - 0.2) * 4));
+  }
+  const terr = new Int16Array(N).fill(-1);
+  const lmCells = lmArea.map(() => []);
+  for (let c = 0; c < N; c++) if (lm[c] >= 0) lmCells[lm[c]].push(c);
+  const dist = new Float64Array(N);
+  const STEPS = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.4142], [1, -1, 1.4142], [-1, 1, 1.4142], [-1, -1, 1.4142]];
+  let nextId = 0;
+  const lmTerr = [];
+  for (let j = 0; j < lmArea.length; j++) {
+    const cells = lmCells[j], n = nT[j], ids = [];
+    if (n === 1) { for (const c of cells) terr[c] = nextId; lmTerr.push([nextId++]); continue; }
+    const pool = cells.filter(c => landDist[c] >= 2.5);
+    const src = pool.length > n * 4 ? pool : cells;
+    let bestOwn = null, bestMin = -1;
+    for (let att = 0; att < 40; att++) {
+      const seeds = [];
+      seeds.push(src[Math.floor(rng() * src.length)]);
+      while (seeds.length < n) {
+        let bc = -1, bs = -1;
+        for (let t = 0; t < 16; t++) {
+          const c = src[Math.floor(rng() * src.length)], cx = c % W, cy = (c / W) | 0;
+          let md = Infinity;
+          for (const s of seeds) md = Math.min(md, Math.hypot(cx - s % W, cy - ((s / W) | 0)));
+          const sc = md * (0.65 + 0.35 * rng());
+          if (sc > bs) { bs = sc; bc = c; }
+        }
+        seeds.push(bc);
+      }
+      const wts = seeds.map(() => 0.5 + 2.1 * Math.pow(rng(), 1.4));
+      const own = new Int16Array(cells.length);
+      const local = new Map(); cells.forEach((c, k) => local.set(c, k));
+      for (const c of cells) { dist[c] = Infinity; terr[c] = -1; }
+      const hp = new Heap(cells.length * 2);
+      seeds.forEach((s, k) => { dist[s] = 0; terr[s] = k; hp.push(0, s * 32 + k); });
+      while (hp.n) {
+        const v = hp.pop(), k0 = hp.topK, c = v >> 5, o = v & 31;
+        if (k0 > dist[c] || terr[c] !== o) continue;
+        const x = c % W, y = (c / W) | 0;
+        for (const [dx, dy, st] of STEPS) {
+          const nx = x + dx, ny = y + dy;
+          if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+          const nb = ny * W + nx;
+          if (lm[nb] !== j) continue;
+          if (dx && dy && (lm[y * W + nx] !== j || lm[ny * W + x] !== j)) continue;
+          const nk = k0 + st * cost[nb] / wts[o];
+          if (nk < dist[nb]) { dist[nb] = nk; terr[nb] = o; hp.push(nk, nb * 32 + o); }
+        }
+      }
+      fixContiguity(cells, n);
+      const sz = new Array(n).fill(0);
+      for (const c of cells) sz[terr[c]]++;
+      const mn = Math.min(...sz);
+      if (mn > bestMin) { bestMin = mn; bestOwn = cells.map(c => terr[c]); }
+      if (mn >= MIN_T) break;
+    }
+    cells.forEach((c, k) => terr[c] = bestOwn[k] + nextId);
+    for (let k = 0; k < n; k++) ids.push(nextId + k);
+    nextId += n; lmTerr.push(ids);
+  }
+  // make every region (local ids in terr) 4-connected: keep largest piece, re-grow the rest from neighbours
+  function fixContiguity(cells, n) {
+    const set = new Set(cells);
+    for (let pass = 0; pass < 4; pass++) {
+      let changed = false;
+      const lab = new Int32Array(N).fill(-1); const pieces = [];
+      for (const s of cells) {
+        if (lab[s] !== -1) continue;
+        const id = pieces.length, o = terr[s]; const list = [s]; lab[s] = id;
+        for (let h = 0; h < list.length; h++) {
+          const c = list[h], x = c % W, y = (c / W) | 0;
+          const nb = [x > 0 ? c - 1 : -1, x < W - 1 ? c + 1 : -1, y > 0 ? c - W : -1, y < H - 1 ? c + W : -1];
+          for (const m of nb) if (m >= 0 && set.has(m) && lab[m] === -1 && terr[m] === o) { lab[m] = id; list.push(m); }
+        }
+        pieces.push({ o, list });
+      }
+      const biggest = new Map();
+      for (const p of pieces) { const b = biggest.get(p.o); if (!b || p.list.length > b.list.length) biggest.set(p.o, p); }
+      for (const p of pieces) if (biggest.get(p.o) !== p) { for (const c of p.list) terr[c] = -1; changed = true; }
+      if (!changed) return;
+      // multi-source BFS from assigned cells into unassigned
+      let frontier = cells.filter(c => terr[c] >= 0);
+      while (frontier.length) {
+        const nxt = [];
+        for (const c of frontier) {
+          const x = c % W, y = (c / W) | 0;
+          for (const m of [x > 0 ? c - 1 : -1, x < W - 1 ? c + 1 : -1, y > 0 ? c - W : -1, y < H - 1 ? c + W : -1])
+            if (m >= 0 && set.has(m) && terr[m] === -1) { terr[m] = terr[c]; nxt.push(m); }
+        }
+        frontier = nxt;
+      }
+    }
+  }
+
+  // --- 5. sizes and variety check -----------------------------------------
+  const area = new Array(TERRITORY_COUNT).fill(0);
+  for (let c = 0; c < N; c++) if (terr[c] >= 0) area[terr[c]]++;
+  const maxA = Math.max(...area), minA = Math.min(...area);
+  if (!force && (maxA / minA < 6 || minA < MIN_T * 0.9)) return null;
+
+  return { W, H, elev, seaLevel, land, lm, terr, lmArea, isContinent, lmTerr, area, landTotal };
+}
+
+/* ---------------- economy tables (exported on window.PowerAndPolitics) ---------------- */
+const RESOURCES = [
+  { id: 'grain', name: 'Grain', category: 'staple', value: 2, code: 'Gr' },
+  { id: 'rice', name: 'Rice', category: 'staple', value: 2, code: 'Ri' },
+  { id: 'fish', name: 'Fish', category: 'staple', value: 1, code: 'Fi' },
+  { id: 'cattle', name: 'Cattle', category: 'staple', value: 3, code: 'Ca' },
+  { id: 'water', name: 'Fresh Water', category: 'staple', value: 1, code: 'Wa' },
+  { id: 'spices', name: 'Spices', category: 'delicacy', value: 5, code: 'Sp' },
+  { id: 'honey', name: 'Honey', category: 'delicacy', value: 4, code: 'Ho' },
+  { id: 'wine', name: 'Wine', category: 'delicacy', value: 5, code: 'Wi' },
+  { id: 'cacao', name: 'Cacao', category: 'delicacy', value: 6, code: 'Cc' },
+  { id: 'salt', name: 'Salt', category: 'delicacy', value: 3, code: 'Sa' },
+  { id: 'iron', name: 'Iron', category: 'strategic', value: 6, code: 'Fe' },
+  { id: 'timber', name: 'Timber', category: 'strategic', value: 3, code: 'Ti' },
+  { id: 'horses', name: 'Horses', category: 'strategic', value: 5, code: 'Hs' },
+  { id: 'stone', name: 'Stone', category: 'strategic', value: 2, code: 'St' },
+  { id: 'copper', name: 'Copper', category: 'strategic', value: 4, code: 'Cu' },
+  { id: 'coal', name: 'Coal', category: 'strategic', value: 4, code: 'Co' },
+  { id: 'gold', name: 'Gold', category: 'precious', value: 10, code: 'Au' },
+  { id: 'silver', name: 'Silver', category: 'precious', value: 8, code: 'Ag' },
+  { id: 'gems', name: 'Gems', category: 'precious', value: 9, code: 'Ge' },
+  { id: 'silk', name: 'Silk', category: 'precious', value: 7, code: 'Sk' }
+];
+const RESOURCE_BY_ID = Object.fromEntries(RESOURCES.map(r => [r.id, r]));
+const TALENTS = [
+  { id: 'music', name: 'Music', art: true },
+  { id: 'painting', name: 'Painting/Sculpture', art: true },
+  { id: 'storytelling', name: 'Storytelling/Poetry', art: true },
+  { id: 'weaving', name: 'Weaving', art: false },
+  { id: 'smithing', name: 'Smithing', art: false },
+  { id: 'medicine', name: 'Medicine/Healing', art: false },
+  { id: 'shipbuilding', name: 'Shipbuilding', art: false },
+  { id: 'engineering', name: 'Engineering/Masonry', art: false },
+  { id: 'warfare', name: 'Warfare/Tactics', art: false },
+  { id: 'diplomacy', name: 'Diplomacy/Statecraft', art: false }
+];
+const TALENT_BY_ID = Object.fromEntries(TALENTS.map(t => [t.id, t]));
+
+// demonym for a territory name: "Varn" -> "the Varnish"
+function tribeNameFor(name, rng) {
+  const skip = new Set(['Free', 'Old', 'New', 'Upper', 'Lower', 'High', 'Greater', 'Isles', 'of', 'Isle', 'March', 'Reach', 'Vale', 'Hold', 'Coast', 'Marches']);
+  const root = name.split(' ').find(w => !skip.has(w)) || name;
+  let d;
+  if (/ia$/.test(root)) d = root + 'ns';
+  else if (/(mark|wick|holt|gard|grad|heim|mere)$/.test(root)) d = root + (/e$/.test(root) ? 'rs' : 'ers');
+  else if (/a$/.test(root)) d = root + 'ns';
+  else if (/e$/.test(root)) d = root.slice(0, -1) + (rng() < 0.5 ? 'ish' : 'ians');
+  else if (/[iou]$/.test(root)) d = root + 'ans';
+  else if (/(is|us|os)$/.test(root)) d = root.slice(0, -1) + 'ans';
+  else if (/(th|sh|ch)$/.test(root)) d = root + 'i';
+  else if (/(or|ar|yr|ir|ur)$/.test(root)) d = root + (rng() < 0.5 ? 'ians' : 'i');
+  else d = root + ['ish', 'ese', 'ites', 'ians'][Math.floor(rng() * 4)];
+  return 'the ' + d;
+}
+
+// Pure: takes territory facts, returns economy per territory id. Deterministic from rng.
+function assignEconomy(facts, rng) {
+  const T = facts.length;
+  const pick = (items, wfn) => {
+    let tot = 0; const ws = items.map(x => { const v = Math.max(0, wfn(x)); tot += v; return v; });
+    if (tot <= 0) return null;
+    let r = rng() * tot; for (let k = 0; k < items.length; k++) { r -= ws[k]; if (r <= 0) return items[k]; }
+    return items[items.length - 1];
+  };
+  const byCat = c => RESOURCES.filter(r => r.category === c);
+  const affinity = (r, f) => {
+    const hi = f.highland, lo = 1 - f.highland, inn = f.interior;
+    switch (r.id) {
+      case 'fish': return f.coastal ? 1.6 : 0;
+      case 'rice': return 0.2 + 2.2 * lo * lo;
+      case 'grain': return 0.3 + 1.8 * lo;
+      case 'cattle': return 0.6 + 0.6 * lo;
+      case 'water': return 0.6 + 0.8 * inn;
+      case 'salt': return f.coastal ? 1.3 : 0.5;
+      case 'wine': return 0.5 + 0.9 * hi * lo * 4;
+      case 'iron': case 'coal': return 0.15 + 2.2 * hi * hi;
+      case 'stone': return 0.3 + 1.8 * hi;
+      case 'gems': return 0.05 + 0.9 * hi * hi;
+      case 'timber': return 0.15 + 2.2 * inn;
+      case 'horses': return 0.4 + 1.2 * lo * inn;
+      case 'gold': return 0.35 + 0.4 * hi;
+      case 'silver': return 0.4 + 0.4 * hi;
+      case 'silk': return 0.35 + 0.3 * lo;
+      default: return 1;
+    }
+  };
+  // how many deposits: larger territories tend to get more
+  const count = facts.map(f => Math.max(2, Math.min(5, 2 + Math.floor((1 - (f.sizeRank - 1) / (T - 1)) * 3 + rng() * 1.3))));
+  // scarcity targets
+  const nStaple = Math.round(T * (0.6 + rng() * 0.15)), nDelic = Math.round(T * (0.4 + rng() * 0.2));
+  const chooseSet = (n, wfn) => { const pool = facts.slice(), out = new Set();
+    while (out.size < n && pool.length) { const f = pick(pool, wfn); out.add(f.id); pool.splice(pool.indexOf(f), 1); } return out; };
+  const hasStaple = chooseSet(nStaple, f => 0.6 + (f.coastal ? 0.5 : 0) + (1 - f.highland));
+  const hasDelic = chooseSet(nDelic, () => 1);
+  const res = facts.map(() => new Map());
+  const add = (k, r) => res[k].set(r.id, (res[k].get(r.id) || 0));
+  const otherPool = RESOURCES.filter(r => r.category === 'strategic' || r.category === 'precious');
+  const rarity = r => r.category === 'precious' ? (r.id === 'gems' ? 0.5 : 0.7) : 1;
+  facts.forEach((f, k) => {
+    if (hasStaple.has(f.id)) add(k, pick(byCat('staple'), r => affinity(r, f)));
+    if (hasDelic.has(f.id)) add(k, pick(byCat('delicacy'), r => affinity(r, f)));
+    while (res[k].size < count[k]) {
+      const r = pick(otherPool.filter(r => !res[k].has(r.id)), r => affinity(r, f) * rarity(r));
+      if (!r) break; add(k, r);
+    }
+  });
+  // every resource at least once
+  const used = () => { const m = new Map(); res.forEach(s => s.forEach((_, id) => m.set(id, (m.get(id) || 0) + 1))); return m; };
+  for (const r of RESOURCES) {
+    if (used().get(r.id)) continue;
+    let hosts = facts.filter(f => !res[f.id].has(r.id) &&
+      (r.category === 'staple' ? hasStaple.has(f.id) : r.category === 'delicacy' ? hasDelic.has(f.id) : true) &&
+      (r.id !== 'fish' || f.coastal));
+    if (!hosts.length && r.id === 'fish') hosts = facts.filter(f => f.coastal && hasStaple.has(f.id));
+    const h = pick(hosts, f => affinity(r, f) + 0.05);
+    if (!h) continue;
+    const k = h.id;
+    if (res[k].size >= 5) {
+      // drop a strategic/precious deposit that is common elsewhere
+      const u = used();
+      const drop = [...res[k].keys()].filter(id => { const c = RESOURCE_BY_ID[id].category; return (c === 'strategic' || c === 'precious') && u.get(id) > 1; })
+        .sort((a, b) => u.get(b) - u.get(a))[0];
+      if (drop) res[k].delete(drop); else continue;
+    }
+    add(k, r);
+  }
+  // quantities: staples plentiful, precious scarce
+  const qtyFor = r => r.category === 'precious' ? 1 + (rng() < 0.25 ? 1 : 0) : r.category === 'staple' ? 1 + Math.floor(rng() * 3) : 1 + Math.floor(rng() * 2.4);
+  // talents: each exactly twice
+  const tal = []; for (const t of TALENTS) tal.push(t.id, t.id);
+  for (let k = tal.length - 1; k > 0; k--) { const j = Math.floor(rng() * (k + 1)); [tal[k], tal[j]] = [tal[j], tal[k]]; }
+  return facts.map((f, k) => {
+    const resources = RESOURCES.filter(r => res[k].has(r.id)).map(r => ({ id: r.id, qty: qtyFor(r) }));
+    const cats = new Set(resources.map(x => RESOURCE_BY_ID[x.id].category));
+    return {
+      tribeName: tribeNameFor(f.name, rng),
+      resources,
+      talent: tal[k],
+      needs: { survive: cats.has('staple'), enjoy: cats.has('delicacy'), thrive: TALENT_BY_ID[tal[k]].art },
+      wealth: resources.reduce((s, x) => s + RESOURCE_BY_ID[x.id].value * x.qty, 0),
+      isolated: false,
+      revealed: true
+    };
+  });
+}
+
+function generateWorld(seedInput) {
+  const seed = String(seedInput);
+  const rng = makeRng(seed);
+  const W = GRID_W, H = GRID_H, N = W * H;
+  let g = null;
+  for (let a = 0; a < 40 && !g; a++) g = tryWorld(rng, W, H, a === 39);
+  const { elev, seaLevel, land, lm, terr, area } = g;
+  const T = TERRITORY_COUNT;
+  const nb4 = c => { const x = c % W, y = (c / W) | 0; return [x > 0 ? c - 1 : -1, x < W - 1 ? c + 1 : -1, y > 0 ? c - W : -1, y < H - 1 ? c + W : -1]; };
+
+  // --- land neighbours -------------------------------------------------------
+  const adj = Array.from({ length: T }, () => new Set());
+  for (let c = 0; c < N; c++) {
+    const a = terr[c]; if (a < 0) continue;
+    const x = c % W;
+    if (x < W - 1 && terr[c + 1] >= 0 && terr[c + 1] !== a) { adj[a].add(terr[c + 1]); adj[terr[c + 1]].add(a); }
+    if (c + W < N && terr[c + W] >= 0 && terr[c + W] !== a) { adj[a].add(terr[c + W]); adj[terr[c + W]].add(a); }
+  }
+
+  // --- seas: depth, segmentation into named bodies ---------------------------
+  const seaDist = distanceTransform(W, H, c => land[c] === 1);
+  const wc = components(W, H, c => !land[c]);
+  const seaId = new Int16Array(N).fill(-1);
+  const seas = [];
+  const oceanCells = [];
+  for (let c = 0; c < N; c++) if (!land[c] && wc.edge[wc.lab[c]]) oceanCells.push(c);
+  const waterTotal = N - g.landTotal;
+  const nSeas = Math.max(3, Math.min(7, 3 + Math.round(rng() * 2 + waterTotal / N * 3)));
+  const seeds = [];
+  {
+    let b = -1; for (const c of oceanCells) if (b < 0 || seaDist[c] > seaDist[b]) b = c;
+    seeds.push(b);
+    while (seeds.length < nSeas) {
+      let bc = -1, bs = -1;
+      for (let k = 0; k < oceanCells.length; k += 3) {
+        const c = oceanCells[k]; if (seaDist[c] < 3) continue;
+        const cx = c % W, cy = (c / W) | 0;
+        let md = Infinity; for (const s of seeds) md = Math.min(md, Math.hypot(cx - s % W, cy - ((s / W) | 0)));
+        const sc = md * Math.sqrt(seaDist[c]) * (0.8 + 0.2 * rng());
+        if (sc > bs) { bs = sc; bc = c; }
+      }
+      if (bc < 0) break; seeds.push(bc);
+    }
+  }
+  // water components with no seed (lakes or isolated edge pockets) get their own
+  const compHasSeed = new Set(seeds.map(s => wc.lab[s]));
+  wc.sizes.forEach((sz, k) => {
+    if (compHasSeed.has(k)) return;
+    let b = -1; for (let c = 0; c < N; c++) if (wc.lab[c] === k && (b < 0 || seaDist[c] > seaDist[b])) b = c;
+    if (b >= 0) seeds.push(b);
+  });
+  {
+    // weighted BFS (Dijkstra) over water; deep water is cheap so basins stay coherent
+    const d = new Float64Array(N).fill(Infinity), hp = new Heap(N);
+    seeds.forEach((s, k) => { d[s] = 0; seaId[s] = k; hp.push(0, s); });
+    while (hp.n) {
+      const c = hp.pop(), k0 = hp.topK; if (k0 > d[c]) continue;
+      for (const m of nb4(c)) {
+        if (m < 0 || land[m]) continue;
+        const nk = k0 + 1 + 4 / (1 + seaDist[m]);
+        if (nk < d[m]) { d[m] = nk; seaId[m] = seaId[c]; hp.push(nk, m); }
+      }
+    }
+  }
+
+  // --- label poles: distance from region boundaries --------------------------
+  const regionOf = c => land[c] ? terr[c] : 1000 + seaId[c];
+  const boundaryDT = distanceTransform(W, H, c => {
+    const x = c % W, y = (c / W) | 0;
+    if (x === 0 || y === 0 || x === W - 1 || y === H - 1) return true;
+    const r = regionOf(c);
+    return regionOf(c - 1) !== r || regionOf(c + 1) !== r || regionOf(c - W) !== r || regionOf(c + W) !== r;
+  });
+  function poles(cellsList) {
+    let sx = 0, sy = 0;
+    for (const c of cellsList) { sx += c % W + 0.5; sy += ((c / W) | 0) + 0.5; }
+    const cx = sx / cellsList.length, cy = sy / cellsList.length;
+    let max = 0; for (const c of cellsList) max = Math.max(max, boundaryDT[c]);
+    const cand = cellsList.filter(c => boundaryDT[c] >= max * 0.55)
+      .map(c => ({ c, s: boundaryDT[c] - 0.04 * Math.hypot(c % W + 0.5 - cx, ((c / W) | 0) + 0.5 - cy) }))
+      .sort((a, b) => b.s - a.s);
+    const chosen = [];
+    for (const o of cand) {
+      const x = o.c % W + 0.5, y = ((o.c / W) | 0) + 0.5;
+      if (chosen.every(p => Math.hypot(p.x - x, p.y - y) > Math.max(3, max * 0.8))) chosen.push({ x, y, r: +boundaryDT[o.c].toFixed(2) });
+      if (chosen.length >= 6) break;
+    }
+    return { centroid: { x: +cx.toFixed(2), y: +cy.toFixed(2) }, candidates: chosen };
+  }
+  const tCells = Array.from({ length: T }, () => []);
+  const sCells = seeds.map(() => []);
+  for (let c = 0; c < N; c++) { if (terr[c] >= 0) tCells[terr[c]].push(c); else if (seaId[c] >= 0) sCells[seaId[c]].push(c); }
+
+  // --- straits / sea routes -------------------------------------------------
+  const near = Array.from({ length: T }, () => new Array(T).fill(null));
+  {
+    const dd = new Int32Array(N), stamp = new Int32Array(N), org = new Int32Array(N);
+    for (let t = 0; t < T; t++) {
+      const st = t + 1, q = [];
+      for (const c of tCells[t]) for (const m of nb4(c)) if (m >= 0 && !land[m] && stamp[m] !== st) { stamp[m] = st; dd[m] = 1; org[m] = c; q.push(m); }
+      for (let h = 0; h < q.length; h++) {
+        const c = q[h];
+        for (const m of nb4(c)) {
+          if (m < 0) continue;
+          if (land[m]) {
+            const u = terr[m];
+            if (u !== t && !near[t][u]) near[t][u] = { d: dd[c], from: org[c], to: m, via: c };
+          } else if (stamp[m] !== st) { stamp[m] = st; dd[m] = dd[c] + 1; org[m] = org[c]; q.push(m); }
+        }
+      }
+    }
+  }
+  const STRAIT = 13;
+  const seaAdj = Array.from({ length: T }, () => new Set());
+  const seaLinks = [];
+  const pt = c => ({ x: c % W + 0.5, y: ((c / W) | 0) + 0.5 });
+  function addLink(a, b, kind) {
+    const r = near[a][b] && (!near[b][a] || near[a][b].d <= near[b][a].d) ? near[a][b] : near[b][a];
+    const forward = r === near[a][b];
+    seaAdj[a].add(b); seaAdj[b].add(a);
+    seaLinks.push({ a, b, distance: r.d, kind, seaId: seaId[r.via], from: pt(forward ? r.from : r.to), to: pt(forward ? r.to : r.from) });
+  }
+  for (let a = 0; a < T; a++) for (let b = a + 1; b < T; b++) {
+    if (adj[a].has(b)) continue;
+    const d = Math.min(near[a][b] ? near[a][b].d : 1e9, near[b][a] ? near[b][a].d : 1e9);
+    if (d <= STRAIT) addLink(a, b, 'strait');
+  }
+  // guarantee the whole map is one connected graph (land borders + sea routes)
+  for (;;) {
+    const comp = new Array(T).fill(-1); let nc = 0;
+    for (let s = 0; s < T; s++) if (comp[s] < 0) {
+      const st = [s]; comp[s] = nc;
+      while (st.length) { const u = st.pop(); for (const v of [...adj[u], ...seaAdj[u]]) if (comp[v] < 0) { comp[v] = nc; st.push(v); } }
+      nc++;
+    }
+    if (nc <= 1) break;
+    let best = null;
+    for (let a = 0; a < T; a++) for (let b = 0; b < T; b++) {
+      if (comp[a] !== 0 || comp[b] === 0 || !near[a][b]) continue;
+      if (!best || near[a][b].d < best.d) best = { a, b, d: near[a][b].d };
+    }
+    if (!best) break;
+    addLink(best.a, best.b, 'route');
+  }
+
+  // --- names, colours, final records ---------------------------------------
+  const namer = makeNamer(rng);
+  const landmasses = g.lmArea.map((a, j) => {
+    const kind = g.isContinent[j] ? 'continent' : 'island';
+    return { id: j, name: namer.landmass(kind), kind, areaCells: a, territoryIds: g.lmTerr[j] };
+  });
+  // colours: evenly spaced muted hues, shuffled, then swapped so neighbours contrast
+  const PALETTE = ['#c9a96e','#a3b86c','#7fa88a','#6f9fa6','#8aa2c8','#a58bbf','#c08aa6','#d49c88','#b8835c','#dcc67c',
+    '#9cc4a2','#c9b79c','#8c8fb8','#b67b7b','#7d9c6b','#e0aaa4','#9dbad6','#c4a6d4','#a9a66a','#cf9a66'];
+  const pal = PALETTE.slice();
+  for (let k = T - 1; k > 0; k--) { const j = Math.floor(rng() * (k + 1)); [pal[k], pal[j]] = [pal[j], pal[k]]; }
+  const rgb = h => [1, 3, 5].map(q => parseInt(h.slice(q, q + 2), 16));
+  const cd = (a, b) => { const x = rgb(a), y = rgb(b), rm = (x[0] + y[0]) / 2;
+    return Math.sqrt((2 + rm / 256) * (x[0] - y[0]) ** 2 + 4 * (x[1] - y[1]) ** 2 + (2 + (255 - rm) / 256) * (x[2] - y[2]) ** 2); };
+  const pen = k => { let p = 0; for (const n of adj[k]) p += Math.max(0, 150 - cd(pal[k], pal[n])); for (const n of seaAdj[k]) p += 0.3 * Math.max(0, 120 - cd(pal[k], pal[n])); return p; };
+  for (let it = 0; it < 2000; it++) {
+    const a = Math.floor(rng() * T), b = Math.floor(rng() * T); if (a === b) continue;
+    const before = pen(a) + pen(b); [pal[a], pal[b]] = [pal[b], pal[a]];
+    if (pen(a) + pen(b) > before) [pal[a], pal[b]] = [pal[b], pal[a]];
+  }
+  const rankOrder = area.map((a, k) => k).sort((x, y) => area[y] - area[x]);
+  const rank = new Array(T); rankOrder.forEach((k, r) => rank[k] = r + 1);
+  const maxArea = Math.max(...area);
+  const sizeClass = r => r <= 3 ? 'Vast' : r <= 7 ? 'Large' : r <= 12 ? 'Medium' : r <= 16 ? 'Small' : 'Minor';
+  const territories = Array.from({ length: T }, (_, k) => {
+    const lmId = lm[tCells[k][0]];
+    const p = poles(tCells[k]);
+    let x0 = W, y0 = H, x1 = 0, y1 = 0;
+    for (const c of tCells[k]) { const x = c % W, y = (c / W) | 0; if (x < x0) x0 = x; if (y < y0) y0 = y; if (x > x1) x1 = x; if (y > y1) y1 = y; }
+    let coastal = false; for (const c of tCells[k]) if (nb4(c).some(m => m >= 0 && !land[m])) { coastal = true; break; }
+    return {
+      id: k,
+      name: namer.territory(landmasses[lmId].kind === 'island' && g.lmTerr[lmId].length === 1),
+      color: pal[k],
+      areaCells: area[k],
+      areaShare: +(area[k] / g.landTotal).toFixed(4),
+      relativeSize: +(area[k] / maxArea).toFixed(3),
+      sizeRank: rank[k],
+      sizeClass: sizeClass(rank[k]),
+      centroid: p.centroid,
+      labelPoint: { x: p.candidates[0].x, y: p.candidates[0].y },
+      labelRadius: p.candidates[0].r,
+      labelCandidates: p.candidates,
+      bbox: { x0, y0, x1: x1 + 1, y1: y1 + 1 },
+      landmassId: lmId,
+      coastal,
+      neighbors: [...adj[k]].sort((a, b) => a - b),
+      seaNeighbors: [...seaAdj[k]].sort((a, b) => a - b)
+    };
+  });
+  const seaOrder = sCells.map((c, k) => k).sort((a, b) => sCells[b].length - sCells[a].length);
+  const seaKinds = new Array(seeds.length);
+  seaOrder.forEach((k, r) => {
+    const isLake = !wc.edge[wc.lab[seeds[k]]];
+    let maxD = 0; for (const c of sCells[k]) maxD = Math.max(maxD, seaDist[c]);
+    seaKinds[k] = isLake ? 'lake' : (r === 0 || sCells[k].length > 0.24 * waterTotal) ? 'ocean' : maxD < 8 ? 'gulf' : 'sea';
+  });
+  const seaList = seeds.map((s, k) => {
+    const border = new Set();
+    for (const c of sCells[k]) for (const m of nb4(c)) if (m >= 0 && terr[m] >= 0) border.add(terr[m]);
+    const p = poles(sCells[k].length ? sCells[k] : [s]);
+    return {
+      id: k, name: namer.sea(seaKinds[k]), kind: seaKinds[k], areaCells: sCells[k].length,
+      labelPoint: { x: p.candidates[0].x, y: p.candidates[0].y }, labelRadius: p.candidates[0].r, labelCandidates: p.candidates,
+      borderingTerritoryIds: [...border].sort((a, b) => a - b)
+    };
+  });
+
+  // --- nations: tribes, resources, talents, needs (separate RNG stream so the map is unchanged)
+  {
+    const inland = distanceTransform(W, H, c => !land[c]);
+    const raw = territories.map(t => { let e = 0, d = 0; for (const c of tCells[t.id]) { e += elev[c] - seaLevel; d += inland[c]; }
+      return { e: e / tCells[t.id].length, d: d / tCells[t.id].length }; });
+    const pct = (vals, v) => vals.filter(x => x < v).length / Math.max(1, vals.length - 1);
+    const es = raw.map(r => r.e), ds = raw.map(r => r.d);
+    const facts = territories.map((t, k) => ({ id: k, name: t.name, coastal: t.coastal, sizeRank: t.sizeRank, highland: pct(es, raw[k].e), interior: pct(ds, raw[k].d) }));
+    const econ = assignEconomy(facts, makeRng(seed + '#economy'));
+    territories.forEach((t, k) => { t.highland = +facts[k].highland.toFixed(2); t.interior = +facts[k].interior.toFixed(2); Object.assign(t, econ[k]); });
+  }
+
+  return {
+    seed, width: W, height: H, seaLevel,
+    landCells: g.landTotal,
+    territories, landmasses, seas: seaList, seaLinks,
+    grid: { width: W, height: H, elevation: elev, territory: terr, landmass: lm, sea: seaId, seaDepth: seaDist }
+  };
+}
+
+/* ======================================================================
+   GAME ENGINE — game state is plain JSON, kept apart from the world.
+   Functions take (world, state), mutate only state, and never touch the DOM.
+   ====================================================================== */
+const CONFIG = {
+  raidShare: 0.25,    // share of the defender's resource units taken by a raid (rounded up, at least 1)
+  conquestCost: 0.25, // share of its own population an attacker loses when it chooses to take the land
+  conquest: { aiKeepRatio: 2, aggressiveKeepRatio: 1.5, minAreaFactor: 0.8, aggressiveAnyLandChance: 0.5 },
+  pop: { smallest: 20000, largest: 400000, collapseBelow: 1000, capPerCell: 420, capFloorMult: 3 },
+  growth: { starve: -0.08, staple: 0.01, delicacy: 0.01, art: 0.02, medicineLossFactor: 0.5, medicineBonus: 0.005 },
+  battle: {
+    militaryPerUnit: 0.15, militaryCap: 0.6, militaryResources: ['iron', 'copper', 'horses'], smithingIronMult: 2,
+    warfareAttack: 1.3, engineeringDefend: 1.3, randMin: 0.75, randMax: 1.25,
+    winnerLoss: 0.05, loserLoss: 0.15
+  },
+  trade: { diplomacyDiscount: 0.3 },
+  ally: { threatRatio: 2, weakAcceptChance: 0.5, diplomacyBonus: 0.3, isolationistFactor: 0.5, fillsNeedChance: 0.85, maxTerritories: 5 },
+  ai: {
+    personalities: [['aggressive', 0.3], ['trader', 0.4], ['isolationist', 0.3]],
+    staplesAttackRatio: { aggressive: 0.95, trader: 1.3, isolationist: 1.5 },
+    bullyRatio: 2.0, bullyChance: { aggressive: 0.4, trader: 0.08, isolationist: 0.04 },
+    delicacyAttackRatio: 1.6, artAttackRatio: 3.5, artAttackChance: 0.25,
+    isolateChance: { aggressive: 0.02, trader: 0.03, isolationist: 0.2 },
+    leaveIsolationChance: { aggressive: 0.3, trader: 0.2, isolationist: 0.07 },
+    ruinClaimChance: 0.85, valueTradeChance: { aggressive: 0.1, trader: 0.45, isolationist: 0.08 },
+    allyForArtChance: 0.1, maxPlayerProposalsPerTurn: 1
+  },
+  log: { keep: 400 }
+};
+const RUIN_COLOR = '#b4ad9e';
+
+function rnd(st) {
+  st.rng = (st.rng + 0x6D2B79F5) | 0;
+  let t = Math.imul(st.rng ^ (st.rng >>> 15), 1 | st.rng);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const capFirst = s => s.charAt(0).toUpperCase() + s.slice(1);
+function fmtPop(p) {
+  if (!isFinite(p)) return '?';
+  if (p >= 1e6) return (p / 1e6).toFixed(p >= 1e7 ? 0 : 1).replace(/\.0$/, '') + 'M';
+  if (p >= 1e4) return Math.round(p / 1e3) + 'k';
+  if (p >= 1e3) return (p / 1e3).toFixed(1).replace(/\.0$/, '') + 'k';
+  return String(Math.round(p));
+}
+const resList = ids => ids.map(id => RESOURCE_BY_ID[id].name).join(', ');
+const qtyOf = (n, id) => n.resources[id] || 0;
+const hasCat = (n, cat) => Object.keys(n.resources).some(id => n.resources[id] > 0 && RESOURCE_BY_ID[id].category === cat);
+const hasTalent = (n, t) => n.talents.includes(t);
+const needsOf = n => ({ survive: hasCat(n, 'staple'), enjoy: hasCat(n, 'delicacy'), thrive: n.talents.some(t => TALENT_BY_ID[t].art) });
+const wealthOf = n => Object.keys(n.resources).reduce((s, id) => s + RESOURCE_BY_ID[id].value * n.resources[id], 0);
+const aliveNations = st => Object.values(st.nations).filter(n => n.alive);
+const isFogged = (st, n) => n.isolated && !n.revealed && n.id !== st.player;
+
+function logEvent(st, text, kind, involves) {
+  st.log.push({ t: st.turn, text, kind: kind || 'info', p: !!(involves && st.player != null && involves.includes(st.player)) });
+  if (st.log.length > CONFIG.log.keep) st.log.splice(0, st.log.length - CONFIG.log.keep);
+}
+
+function newGame(world) {
+  const seedRng = makeRng(world.seed + '#game');
+  const st = {
+    v: 1, seed: world.seed, turn: 1, rng: Math.floor(seedRng() * 2147483647), player: null, playerFallen: false,
+    nations: {}, owner: [], ruins: {}, cap: [], log: [], pending: [], history: [], nextId: world.territories.length,
+    stats: { merges: 0, conquests: 0, collapses: 0, battles: 0, trades: 0, claims: 0 }
+  };
+  const areas = world.territories.map(t => t.areaCells), minA = Math.min(...areas), maxA = Math.max(...areas);
+  for (const t of world.territories) {
+    const pop = Math.round(CONFIG.pop.smallest + (t.areaCells - minA) / Math.max(1, maxA - minA) * (CONFIG.pop.largest - CONFIG.pop.smallest));
+    const resources = {}; for (const r of t.resources) resources[r.id] = r.qty;
+    let roll = rnd(st), personality = CONFIG.ai.personalities[0][0];
+    for (const [p, w] of CONFIG.ai.personalities) { if (roll < w) { personality = p; break; } roll -= w; }
+    st.nations[t.id] = { id: t.id, name: t.name, tribeName: t.tribeName, color: t.color, territories: [t.id], pop, prevPop: pop,
+      resources, talents: [t.talent], isolated: t.isolated, revealed: t.revealed, personality, formerly: '', alive: true };
+    st.owner[t.id] = t.id;
+    st.cap[t.id] = Math.max(t.areaCells * CONFIG.pop.capPerCell, pop * CONFIG.pop.capFloorMult);
+  }
+  logEvent(st, 'The age begins. Twenty tribes look across their borders.', 'info');
+  return st;
+}
+
+// ---- adjacency ------------------------------------------------------------
+const linkCache = new WeakMap();
+function linkTable(world) {
+  if (linkCache.has(world)) return linkCache.get(world);
+  const T = world.territories.length, tab = Array.from({ length: T }, () => new Array(T).fill(null));
+  for (const t of world.territories) for (const n of t.neighbors) tab[t.id][n] = 'land';
+  for (const l of world.seaLinks) for (const [a, b] of [[l.a, l.b], [l.b, l.a]]) if (!tab[a][b]) tab[a][b] = l.kind;
+  linkCache.set(world, tab); return tab;
+}
+const LINK_RANK = { land: 3, strait: 2, route: 1 };
+// all things a nation can target: other nations and ruined territories, with the best link to each
+function targetsOf(world, st, nid) {
+  const n = st.nations[nid], tab = linkTable(world), out = new Map();
+  for (const a of n.territories) for (let b = 0; b < tab.length; b++) {
+    const link = tab[a][b]; if (!link) continue;
+    const o = st.owner[b]; if (o === nid) continue;
+    const key = o < 0 ? 'r:' + b : 'n:' + o;
+    const prev = out.get(key);
+    if (!prev || LINK_RANK[link] > LINK_RANK[prev.link]) out.set(key, { key, kind: o < 0 ? 'ruin' : 'nation', id: o < 0 ? b : o, link });
+  }
+  return [...out.values()];
+}
+const canReach = (n, tgt) => tgt.link !== 'route' || hasTalent(n, 'shipbuilding');
+
+// ---- battle -----------------------------------------------------------------
+function militaryBonus(n) {
+  const B = CONFIG.battle;
+  let units = 0;
+  for (const id of B.militaryResources) units += qtyOf(n, id) * (id === 'iron' && hasTalent(n, 'smithing') ? B.smithingIronMult : 1);
+  return Math.min(B.militaryCap, units * B.militaryPerUnit);
+}
+function baseStrength(n, role) {
+  const B = CONFIG.battle;
+  let s = n.pop * (1 + militaryBonus(n));
+  if (role === 'attack' && hasTalent(n, 'warfare')) s *= B.warfareAttack;
+  if (role === 'defend' && hasTalent(n, 'engineering')) s *= B.engineeringDefend;
+  return s;
+}
+const strengthRatio = (a, d) => baseStrength(a, 'attack') / Math.max(1, baseStrength(d, 'defend'));
+function winChance(a, d, samples = 400) { // UI estimate only; uses Math.random, never the game RNG
+  const B = CONFIG.battle, sa = baseStrength(a, 'attack'), sd = baseStrength(d, 'defend'); let w = 0;
+  for (let i = 0; i < samples; i++) { const r = () => B.randMin + Math.random() * (B.randMax - B.randMin); if (sa * r() > sd * r()) w++; }
+  return w / samples;
+}
+
+function addResources(to, from) { for (const id in from) if (from[id] > 0) to[id] = (to[id] || 0) + from[id]; }
+
+function collapseIfNeeded(world, st, n) {
+  if (!n.alive || n.pop >= CONFIG.pop.collapseBelow) return;
+  n.alive = false;
+  const big = [...n.territories].sort((a, b) => world.territories[b].areaCells - world.territories[a].areaCells);
+  big.forEach((tid, i) => { st.owner[tid] = -1; st.ruins[tid] = { resources: i === 0 ? { ...n.resources } : {}, from: n.name }; });
+  n.resources = {}; n.pop = 0;
+  st.stats.collapses++;
+  if (n.id === st.player) st.playerFallen = true;
+  logEvent(st, `${capFirst(n.tribeName)} have collapsed. ${n.name} lies in ruins.`, 'fall', [n.id]);
+}
+
+function annex(world, st, a, d) {
+  for (const tid of d.territories) st.owner[tid] = a.id;
+  a.territories.push(...d.territories);
+  a.pop += d.pop; a.prevPop += d.prevPop;
+  for (const t of d.talents) if (!a.talents.includes(t)) a.talents.push(t);
+  addResources(a.resources, d.resources);
+  d.alive = false; d.conqueredBy = a.id; d.territories = [];
+  if (d.id === st.player) st.playerFallen = true;
+}
+
+// AI rule: take the land only if still clearly stronger after paying the cost, and the land is worth it
+function aiWantsLand(world, st, a, d) {
+  const C = CONFIG.conquest, aggressive = a.personality === 'aggressive';
+  const after = a.pop * (1 - CONFIG.conquestCost);
+  if (after < (aggressive ? C.aggressiveKeepRatio : C.aiKeepRatio) * d.pop) return false;
+  const meanArea = world.territories.reduce((s, t) => s + t.areaCells, 0) / world.territories.length;
+  const area = d.territories.reduce((s, t) => s + world.territories[t].areaCells, 0);
+  const strategic = d.territories.length > 1 || d.talents.some(t => TALENT_BY_ID[t].art || t === 'shipbuilding' || t === 'medicine');
+  return area >= C.minAreaFactor * meanArea || strategic || (aggressive && rnd(st) < C.aggressiveAnyLandChance);
+}
+// which units a raid takes: ceil(raidShare of all units), min 1; first those filling the raider's unmet needs, then highest value
+function raidPlan(a, d) {
+  const left = { ...d.resources }, mine = { ...a.resources }, out = [];
+  const total = Object.values(left).reduce((s, q) => s + q, 0);
+  const k = total ? Math.min(total, Math.max(1, Math.ceil(total * CONFIG.raidShare))) : 0;
+  while (out.length < k) {
+    const nd = needsOf({ ...a, resources: mine }), ids = Object.keys(left).filter(id => left[id] > 0);
+    const want = ids.filter(id => { const c = RESOURCE_BY_ID[id].category; return (c === 'staple' && !nd.survive) || (c === 'delicacy' && !nd.enjoy); });
+    const pool = want.length ? want : ids;
+    const id = pool.sort((x, y) => RESOURCE_BY_ID[y].value - RESOURCE_BY_ID[x].value)[0];
+    left[id]--; mine[id] = (mine[id] || 0) + 1; out.push(id);
+  }
+  return out;
+}
+function raid(world, st, a, d, plan) {
+  plan = plan || raidPlan(a, d);
+  for (const id of plan) { if (!d.resources[id]) continue; d.resources[id]--; if (!d.resources[id]) delete d.resources[id]; a.resources[id] = qtyOf(a, id) + 1; }
+  const counts = {}; for (const id of plan) counts[id] = (counts[id] || 0) + 1;
+  const txt = Object.keys(counts).map(id => RESOURCE_BY_ID[id].name + (counts[id] > 1 ? ' ×' + counts[id] : '')).join(', ');
+  st.stats.raids = (st.stats.raids || 0) + 1;
+  logEvent(st, `${capFirst(a.tribeName)} raided ${d.tribeName}${txt ? ' and carried off ' + txt : ' but found nothing to take'}.`, 'war', [a.id, d.id]);
+}
+function conquer(world, st, a, d) {
+  a.pop = Math.round(a.pop * (1 - CONFIG.conquestCost));
+  st.stats.conquests++;
+  logEvent(st, `${capFirst(a.tribeName)} took the land of ${d.name} at a cost of ${Math.round(CONFIG.conquestCost * 100)}% of their people; ${d.tribeName} and their ${d.talents.map(t => TALENT_BY_ID[t].name.toLowerCase()).join(', ')} join ${a.name}.`, 'war', [a.id, d.id]);
+  annex(world, st, a, d);
+}
+// the player's answer to "Take the land?" after a victory
+function resolveConquest(world, st, take) {
+  const c = st.conquestChoice; st.conquestChoice = null;
+  if (!c) return;
+  const a = st.nations[c.attacker], d = st.nations[c.defender];
+  if (!a || !a.alive || !d || !d.alive) return;
+  if (take) conquer(world, st, a, d);
+  else raid(world, st, a, d, raidPlan(a, d));
+}
+function doAttack(world, st, a, tgt, fromPlayer) {
+  if (tgt.kind === 'ruin') {
+    const ruin = st.ruins[tgt.id] || { resources: {} }, got = Object.keys(ruin.resources);
+    st.owner[tgt.id] = a.id; a.territories.push(tgt.id); addResources(a.resources, ruin.resources); delete st.ruins[tgt.id];
+    st.stats.claims++;
+    logEvent(st, `${capFirst(a.tribeName)} claimed the ruins of ${world.territories[tgt.id].name}${got.length ? ' and found ' + resList(got) : ''}.`, 'war', [a.id]);
+    return;
+  }
+  const d = st.nations[tgt.id], B = CONFIG.battle;
+  const wasHidden = d.isolated && !d.revealed;
+  if (d.isolated) d.revealed = true;
+  st.stats.battles++;
+  const roll = () => B.randMin + rnd(st) * (B.randMax - B.randMin);
+  const sa = baseStrength(a, 'attack') * roll(), sd = baseStrength(d, 'defend') * roll();
+  const reveal = wasHidden ? ` ${capFirst(d.tribeName)} were isolated; their lands are now revealed.` : '';
+  if (sa > sd) {
+    a.pop = Math.round(a.pop * (1 - B.winnerLoss)); d.pop = Math.round(d.pop * (1 - B.loserLoss));
+    logEvent(st, `${capFirst(a.tribeName)} defeated ${d.tribeName} in battle.${reveal}`, 'war', [a.id, d.id]);
+    if (a.id === st.player && fromPlayer) st.conquestChoice = { attacker: a.id, defender: d.id, raid: raidPlan(a, d) };
+    else if (aiWantsLand(world, st, a, d)) conquer(world, st, a, d);
+    else raid(world, st, a, d);
+  } else {
+    a.pop = Math.round(a.pop * (1 - B.loserLoss)); d.pop = Math.round(d.pop * (1 - B.winnerLoss));
+    logEvent(st, `${capFirst(d.tribeName)} repelled an attack by ${a.tribeName}.${reveal}`, 'war', [a.id, d.id]);
+  }
+  collapseIfNeeded(world, st, a); collapseIfNeeded(world, st, d);
+}
+
+// ---- trade --------------------------------------------------------------------
+// would `n` accept receiving one `recv` unit for one `give` unit, offered by `from`?
+function acceptsTrade(n, from, recv, give) {
+  if (n.isolated || qtyOf(n, give) < 1) return false;
+  const before = needsOf(n), after = needsOf({ ...n, resources: { ...n.resources, [give]: qtyOf(n, give) - 1, [recv]: qtyOf(n, recv) + 1 } });
+  if ((before.survive && !after.survive) || (before.enjoy && !after.enjoy)) return false;
+  if ((!before.survive && after.survive) || (!before.enjoy && after.enjoy)) return true;
+  const disc = hasTalent(from, 'diplomacy') ? 1 - CONFIG.trade.diplomacyDiscount : 1;
+  return RESOURCE_BY_ID[recv].value >= RESOURCE_BY_ID[give].value * disc;
+}
+function doTrade(world, st, a, b, give, get) {
+  a.resources[give]--; if (!a.resources[give]) delete a.resources[give];
+  b.resources[get]--; if (!b.resources[get]) delete b.resources[get];
+  a.resources[get] = qtyOf(a, get) + 1; b.resources[give] = qtyOf(b, give) + 1;
+  st.stats.trades++;
+  logEvent(st, `${capFirst(a.tribeName)} traded ${RESOURCE_BY_ID[give].name} to ${b.tribeName} for ${RESOURCE_BY_ID[get].name}.`, 'trade', [a.id, b.id]);
+}
+// does giving one unit of `give` keep all of n's current needs?
+const safeToGive = (n, give) => { const b = needsOf(n), a = needsOf({ ...n, resources: { ...n.resources, [give]: qtyOf(n, give) - 1 } }); return !(b.survive && !a.survive) && !(b.enjoy && !a.enjoy); };
+
+// ---- alliance (merger) -----------------------------------------------------------
+function acceptsAlly(world, st, n, from) {
+  if (n.isolated || n.territories.length + from.territories.length > CONFIG.ally.maxTerritories + 1) return false;
+  const nd = needsOf(n), C = CONFIG.ally;
+  const fills = (!nd.survive && hasCat(from, 'staple')) || (!nd.enjoy && hasCat(from, 'delicacy')) || (!nd.thrive && from.talents.some(t => TALENT_BY_ID[t].art));
+  let chance = fills ? C.fillsNeedChance : 0;
+  const strongest = Math.max(0, ...targetsOf(world, st, n.id).filter(x => x.kind === 'nation' && x.id !== from.id).map(x => st.nations[x.id].pop));
+  const pops = aliveNations(st).map(x => x.pop).sort((x, y) => x - y), median = pops[pops.length >> 1] || 0;
+  if (n.pop < median && from.pop < median && strongest > C.threatRatio * n.pop) chance = Math.max(chance, C.weakAcceptChance);
+  if (hasTalent(from, 'diplomacy')) chance = Math.min(1, chance + C.diplomacyBonus);
+  if (n.personality === 'isolationist') chance *= C.isolationistFactor;
+  return rnd(st) < chance;
+}
+function mergeNations(world, st, a, b) {
+  const id = st.nextId++, big = a.pop >= b.pop ? a : b, small = big === a ? b : a;
+  const R = () => rnd(st), namer = makeNamer(R), taken = new Set(Object.values(st.nations).map(n => n.name));
+  let word = 'Union', name = 'Union';
+  for (let i = 0; i < 20; i++) {
+    word = namer.landmass('continent');
+    const f = R();
+    name = f < 0.3 ? 'United ' + word : f < 0.5 ? word + ' League' : f < 0.65 ? word + ' Union' : f < 0.75 ? 'Crown of ' + word : word;
+    if (!taken.has(name)) break;
+  }
+  const n = {
+    id, name, tribeName: tribeNameFor(word, R), color: big.color, territories: [...a.territories, ...b.territories],
+    pop: a.pop + b.pop, prevPop: a.prevPop + b.prevPop, resources: {}, talents: [...new Set([...a.talents, ...b.talents])],
+    isolated: false, revealed: true, personality: big.personality, formerly: `${a.name} + ${b.name}`, alive: true
+  };
+  addResources(n.resources, a.resources); addResources(n.resources, b.resources);
+  for (const tid of n.territories) st.owner[tid] = id;
+  a.alive = b.alive = false; a.mergedInto = b.mergedInto = id;
+  st.nations[id] = n; st.stats.merges++;
+  if (st.player === a.id || st.player === b.id) st.player = id;
+  logEvent(st, `${capFirst(a.tribeName)} and ${b.tribeName} united as ${n.name} (${n.tribeName}).`, 'ally', [id]);
+  return n;
+}
+
+// ---- actions ----------------------------------------------------------------------
+// act: {type:'pass'|'isolate'|'trade'|'attack'|'ally', target:{kind,id}, give, get}
+function validTargets(world, st, nid, type) {
+  const n = st.nations[nid];
+  return targetsOf(world, st, nid).filter(t => {
+    if (type === 'attack') return canReach(n, t);
+    if (t.kind !== 'nation') return false;
+    const o = st.nations[t.id];
+    if (o.isolated) return false;
+    if (type === 'trade') return Object.keys(o.resources).length > 0 && Object.keys(n.resources).length > 0;
+    return type === 'ally';
+  });
+}
+function applyAction(world, st, nid, act, fromPlayer) {
+  const n = st.nations[nid]; if (!n || !n.alive) return;
+  if (n.isolated && act.type !== 'isolate') return; // isolated nations pass
+  if (act.type === 'isolate') {
+    n.isolated = !n.isolated; n.revealed = !n.isolated;
+    logEvent(st, n.isolated ? `${capFirst(n.tribeName)} closed their borders and withdrew into isolation.` : `${capFirst(n.tribeName)} ended their isolation.`, 'info', [nid]);
+    return;
+  }
+  if (act.type === 'pass' || !act.target) return;
+  const key = (act.target.kind === 'ruin' ? 'r:' : 'n:') + act.target.id;
+  const tgt = validTargets(world, st, nid, act.type).find(t => t.key === key);
+  if (!tgt) return;
+  if (act.type === 'attack') return doAttack(world, st, n, tgt, fromPlayer);
+  const o = st.nations[tgt.id];
+  if (act.type === 'trade') {
+    if (qtyOf(n, act.give) < 1 || qtyOf(o, act.get) < 1 || act.give === act.get) return;
+    if (o.id === st.player && !fromPlayer) { st.pending.push({ type: 'trade', from: nid, give: act.give, get: act.get }); return; }
+    if (acceptsTrade(o, n, act.give, act.get)) doTrade(world, st, n, o, act.give, act.get);
+    else if (fromPlayer || o.id === st.player) logEvent(st, `${capFirst(o.tribeName)} refused to trade ${RESOURCE_BY_ID[act.get].name} for ${RESOURCE_BY_ID[act.give].name}.`, 'trade', [nid, o.id]);
+    return;
+  }
+  if (act.type === 'ally') {
+    if (o.id === st.player && !fromPlayer) { st.pending.push({ type: 'ally', from: nid }); return; }
+    if (acceptsAlly(world, st, o, n)) mergeNations(world, st, n, o);
+    else logEvent(st, `${capFirst(o.tribeName)} rejected a union with ${n.tribeName}.`, 'ally', [nid, o.id]);
+  }
+}
+
+// ---- AI -----------------------------------------------------------------------------
+function aiChoose(world, st, n, proposalsLeft) {
+  const A = CONFIG.ai, P = n.personality, R = () => rnd(st);
+  if (n.isolated) return (!needsOf(n).survive || R() < A.leaveIsolationChance[P]) ? { type: 'isolate' } : { type: 'pass' };
+  const okTarget = x => x.kind !== 'nation' || x.id !== st.player || proposalsLeft > 0;
+  const attackable = validTargets(world, st, n.id, 'attack');
+  const tradeable = validTargets(world, st, n.id, 'trade').filter(okTarget);
+  const allyable = validTargets(world, st, n.id, 'ally').filter(okTarget);
+  const N = x => st.nations[x.id];
+  const ruins = attackable.filter(x => x.kind === 'ruin');
+  if (ruins.length && R() < A.ruinClaimChance) return { type: 'attack', target: ruins[Math.floor(R() * ruins.length)] };
+  const enemies = attackable.filter(x => x.kind === 'nation');
+  function tradeFor(cat) {
+    let best = null;
+    for (const x of tradeable) {
+      const o = N(x);
+      for (const get of Object.keys(o.resources)) {
+        if (RESOURCE_BY_ID[get].category !== cat || o.resources[get] < 1) continue;
+        for (const give of Object.keys(n.resources)) {
+          if (give === get || n.resources[give] < 1 || !safeToGive(n, give)) continue;
+          const v = RESOURCE_BY_ID[give].value;
+          const ok = o.id === st.player ? true : acceptsTrade(o, n, give, get);
+          if (ok && (!best || v < best.v || (best.player && o.id !== st.player))) best = { v, x, give, get, player: o.id === st.player };
+        }
+      }
+    }
+    return best ? { type: 'trade', target: best.x, give: best.give, get: best.get } : null;
+  }
+  function valueTrade() {
+    for (const x of tradeable) {
+      const o = N(x); if (o.id === st.player) continue;
+      for (const get of Object.keys(o.resources)) for (const give of Object.keys(n.resources)) {
+        if (give === get || !safeToGive(n, give)) continue;
+        if (RESOURCE_BY_ID[get].value > RESOURCE_BY_ID[give].value && acceptsTrade(o, n, give, get)) return { type: 'trade', target: x, give, get };
+      }
+    }
+    return null;
+  }
+  const pickAttack = (filter, ratio) => {
+    const c = enemies.filter(x => filter(N(x)) && strengthRatio(n, N(x)) >= ratio).sort((p, q) => strengthRatio(n, N(q)) - strengthRatio(n, N(p)));
+    return c.length ? { type: 'attack', target: c[0] } : null;
+  };
+  const nd = needsOf(n);
+  if (!nd.survive) {
+    return tradeFor('staple') || pickAttack(o => hasCat(o, 'staple'), A.staplesAttackRatio[P])
+      || (() => { const c = allyable.filter(x => hasCat(N(x), 'staple')); return c.length ? { type: 'ally', target: c[Math.floor(R() * c.length)] } : null; })()
+      || { type: 'pass' };
+  }
+  if (nd.enjoy && nd.thrive) {
+    if (R() < A.isolateChance[P]) return { type: 'isolate' };
+    if (R() < A.bullyChance[P]) { const a = pickAttack(o => wealthOf(o) > 0 && wealthOf(o) >= wealthOf(n) * 0.5, A.bullyRatio); if (a) return a; }
+    if (R() < A.valueTradeChance[P]) return valueTrade() || { type: 'pass' };
+    return { type: 'pass' };
+  }
+  if (!nd.enjoy) {
+    const t = tradeFor('delicacy'); if (t) return t;
+    if (P === 'aggressive') { const a = pickAttack(o => hasCat(o, 'delicacy'), A.delicacyAttackRatio); if (a) return a; }
+  }
+  if (!nd.thrive) {
+    if (R() < A.allyForArtChance) { const c = allyable.filter(x => N(x).talents.some(t => TALENT_BY_ID[t].art)); if (c.length) return { type: 'ally', target: c[0] }; }
+    if (P === 'aggressive' && R() < A.artAttackChance) { const a = pickAttack(o => o.talents.some(t => TALENT_BY_ID[t].art), A.artAttackRatio); if (a) return a; }
+  }
+  if (R() < A.valueTradeChance[P]) { const v = valueTrade(); if (v) return v; }
+  return { type: 'pass' };
+}
+
+function growthRate(n) {
+  const G = CONFIG.growth, nd = needsOf(n);
+  let rate = nd.survive ? G.staple : G.starve;
+  if (nd.enjoy) rate += G.delicacy;
+  if (nd.thrive) rate += G.art;
+  if (hasTalent(n, 'medicine')) { if (rate < 0) rate *= G.medicineLossFactor; rate += G.medicineBonus; }
+  return rate;
+}
+function capacityOf(st, n) { return n.territories.reduce((s, t) => s + st.cap[t], 0); }
+
+// One full turn: player action, then every AI nation once in a seeded order, then population.
+// beginTurn applies the player's action; if it won a battle, st.conquestChoice waits for resolveConquest before finishTurn.
+function beginTurn(world, st, playerAction) {
+  st.pending = []; st.conquestChoice = null;
+  for (const n of aliveNations(st)) n.prevPop = n.pop;
+  if (st.player != null && !st.playerFallen && st.nations[st.player].alive) applyAction(world, st, st.player, playerAction || { type: 'pass' }, true);
+}
+function endTurn(world, st, playerAction, takeLand) {
+  beginTurn(world, st, playerAction);
+  if (st.conquestChoice) resolveConquest(world, st, takeLand == null ? rnd(st) < 0.5 : takeLand);
+  finishTurn(world, st);
+}
+function finishTurn(world, st) {
+  const acted = new Set();
+  if (st.player != null) acted.add(st.player);
+  for (const n of Object.values(st.nations)) if (n.mergedInto != null && n.mergedInto >= 0 && st.player === n.mergedInto) acted.add(n.mergedInto);
+  const order = aliveNations(st).map(n => n.id).filter(id => !acted.has(id));
+  for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rnd(st) * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  for (const id of order) {
+    const n = st.nations[id]; if (!n || !n.alive || acted.has(id)) continue;
+    const left = CONFIG.ai.maxPlayerProposalsPerTurn - st.pending.length;
+    const before = st.nextId;
+    applyAction(world, st, id, aiChoose(world, st, n, left), false);
+    acted.add(id); for (let k = before; k < st.nextId; k++) acted.add(k); // a merged nation has used its action
+  }
+  for (const n of aliveNations(st)) {
+    let r = growthRate(n);
+    if (r > 0) r *= Math.max(0, 1 - n.pop / capacityOf(st, n));
+    n.pop = Math.max(0, Math.round(n.pop * (1 + r)));
+    collapseIfNeeded(world, st, n);
+  }
+  const me = st.player != null ? st.nations[st.player] : null;
+  st.history.push({ t: st.turn, pop: me && me.alive ? me.pop : 0, nations: aliveNations(st).length });
+  if (st.history.length > 500) st.history.shift();
+  st.turn++;
+}
+
+// A proposal from an AI to the player, answered after the turn.
+function resolveProposal(world, st, p, accept) {
+  const a = st.nations[p.from], me = st.nations[st.player];
+  if (!a || !a.alive || !me || !me.alive) return false;
+  if (!targetsOf(world, st, a.id).some(t => t.kind === 'nation' && t.id === me.id)) return false;
+  if (!accept) { logEvent(st, `You declined ${p.type === 'ally' ? 'a union' : 'a trade'} offered by ${a.tribeName}.`, p.type, [me.id, a.id]); return true; }
+  if (p.type === 'trade') {
+    if (qtyOf(a, p.give) < 1 || qtyOf(me, p.get) < 1) return false;
+    doTrade(world, st, a, me, p.give, p.get); return true;
+  }
+  if (me.isolated) return false;
+  mergeNations(world, st, me, a); return true;
+}
+
+/* ======================================================================
+   RENDERING + UI — reads world and game state; game changes go through the engine.
+   ====================================================================== */
+const $ = id => document.getElementById(id);
+const cv = $('map'), ctx = cv.getContext('2d'), wrap = $('wrap'), tip = $('tip');
+const SERIF = '"Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif';
+const SANS = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+const S = { world: null, game: null, base: null, baseSig: '', pix: null, scale: 1, dpr: 1, cw: 0, ch: 0, labels: [], seaLabels: [],
+  hover: -1, inspect: null, choice: null, showRes: true, hl: new Map(), busy: false };
+const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const hex2rgb = h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16));
+const SAVE_KEY = 'pp.save.v1';
+const CROWN = '<svg class="crown" viewBox="0 0 20 14" aria-hidden="true"><path d="M1 12 L2 3 L6.5 7 L10 1 L13.5 7 L18 3 L19 12 Z" fill="#e8b93a" stroke="#5a3d05" stroke-width="1.2" stroke-linejoin="round"/></svg>';
+
+const G = () => S.game;
+const ownerOf = tid => G() ? G().owner[tid] : tid;
+const nationAt = tid => { const o = ownerOf(tid); return o >= 0 ? G().nations[o] : null; };
+const terrColor = tid => { const n = nationAt(tid); return n ? n.color : RUIN_COLOR; };
+const capitalOf = n => n.territories.reduce((b, t) => S.world.territories[t].areaCells > S.world.territories[b].areaCells ? t : b, n.territories[0]);
+const playerNation = () => G() && G().player != null ? G().nations[G().player] : null;
+const fogged = n => n && G() && isFogged(G(), n);
+
+function layout() {
+  const w = S.world; if (!w) return;
+  const r = wrap.getBoundingClientRect();
+  const narrow = innerWidth <= 900;
+  const s = Math.min(r.width / w.width, (narrow ? Infinity : r.height) / w.height);
+  S.cw = Math.max(50, Math.floor(w.width * s)); S.ch = Math.max(30, Math.floor(w.height * s));
+  S.dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.style.width = S.cw + 'px'; cv.style.height = S.ch + 'px';
+  cv.width = Math.round(S.cw * S.dpr); cv.height = Math.round(S.ch * S.dpr);
+  S.scale = cv.width / w.width;
+  S.baseSig = '';
+  refreshMap();
+}
+// redraw base only when ownership or colours changed
+function refreshMap() {
+  if (!S.world || !cv.width) return;
+  const sig = S.world.territories.map(t => ownerOf(t.id) + terrColor(t.id)).join('|') + cv.width;
+  if (sig !== S.baseSig) { S.baseSig = sig; S.hl.clear(); renderBase(); }
+  placeLabels(); draw();
+}
+
+function renderBase() {
+  const w = S.world, G = w.grid, W = G.width, H = G.height, PW = cv.width, PH = cv.height, sc = S.scale;
+  const el = G.elevation, tr = G.territory, sd = G.seaDepth, sea = w.seaLevel;
+  const cols = w.territories.map(t => hex2rgb(terrColor(t.id))), own = w.territories.map(t => ownerOf(t.id));
+  const gx = new Float32Array(W * H), gy = new Float32Array(W * H);
+  // coast field: signed height around sea level, clamped so one-cell necks and straits stay visible
+  const cf = new Float32Array(W * H);
+  for (let c = 0; c < W * H; c++) { const d = el[c] - sea; cf[c] = tr[c] >= 0 ? Math.min(0.06, Math.max(0.016, d)) : Math.max(-0.06, Math.min(-0.016, d)); }
+  const fx2 = new Float32Array(W * H), fy2 = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const c = y * W + x;
+    gx[c] = (el[y * W + Math.min(W - 1, x + 1)] - el[y * W + Math.max(0, x - 1)]) / 2;
+    gy[c] = (el[Math.min(H - 1, y + 1) * W + x] - el[Math.max(0, y - 1) * W + x]) / 2;
+    fx2[c] = (cf[y * W + Math.min(W - 1, x + 1)] - cf[y * W + Math.max(0, x - 1)]) / 2;
+    fy2[c] = (cf[Math.min(H - 1, y + 1) * W + x] - cf[Math.max(0, y - 1) * W + x]) / 2;
+  }
+  const img = ctx.createImageData(PW, PH), D = img.data;
+  const pix = new Int8Array(PW * PH);
+  const shallow = [126, 178, 189], deep = [24, 62, 92], coast = [44, 52, 50];
+  const lw = Math.max(1, S.dpr * 0.9), bw = Math.max(0.8, S.dpr * 0.75);
+  const ids = [0, 0, 0, 0], ws = [0, 0, 0, 0];
+  for (let py = 0; py < PH; py++) {
+    let fy = (py + 0.5) / sc - 0.5; if (fy < 0) fy = 0; if (fy > H - 1.001) fy = H - 1.001;
+    const y0 = fy | 0, ty = fy - y0;
+    for (let px = 0; px < PW; px++) {
+      let fx = (px + 0.5) / sc - 0.5; if (fx < 0) fx = 0; if (fx > W - 1.001) fx = W - 1.001;
+      const x0 = fx | 0, tx = fx - x0;
+      const c00 = y0 * W + x0, c10 = c00 + 1, c01 = c00 + W, c11 = c01 + 1;
+      const w00 = (1 - tx) * (1 - ty), w10 = tx * (1 - ty), w01 = (1 - tx) * ty, w11 = tx * ty;
+      const e = el[c00] * w00 + el[c10] * w10 + el[c01] * w01 + el[c11] * w11;
+      const g1 = gx[c00] * w00 + gx[c10] * w10 + gx[c01] * w01 + gx[c11] * w11;
+      const g2 = gy[c00] * w00 + gy[c10] * w10 + gy[c01] * w01 + gy[c11] * w11;
+      const f = cf[c00] * w00 + cf[c10] * w10 + cf[c01] * w01 + cf[c11] * w11;
+      const h1 = fx2[c00] * w00 + fx2[c10] * w10 + fx2[c01] * w01 + fx2[c11] * w11;
+      const h2 = fy2[c00] * w00 + fy2[c10] * w10 + fy2[c01] * w01 + fy2[c11] * w11;
+      const gm = Math.sqrt(h1 * h1 + h2 * h2) + 1e-5;
+      const o = (py * PW + px) * 4, pi = py * PW + px;
+      const grain = ((px * 73856093 ^ py * 19349663) & 255) / 255 - 0.5;
+      let r, gg, b;
+      if (f <= 0) {
+        pix[pi] = -1;
+        const d = sd[c00] * w00 + sd[c10] * w10 + sd[c01] * w01 + sd[c11] * w11;
+        const t = Math.sqrt(Math.min(1, d / 30));
+        r = shallow[0] + (deep[0] - shallow[0]) * t; gg = shallow[1] + (deep[1] - shallow[1]) * t; b = shallow[2] + (deep[2] - shallow[2]) * t;
+        const ring = Math.max(0, 1 - Math.abs(d - 2.6) * sc / (1.1 * S.dpr)) * 0.22 + Math.max(0, 1 - Math.abs(d - 5.6) * sc / (1.1 * S.dpr)) * 0.12;
+        r += (235 - r) * ring; gg += (245 - gg) * ring; b += (245 - b) * ring;
+        r += grain * 5; gg += grain * 5; b += grain * 6;
+        const dp = -f / gm * sc;
+        if (dp < lw) { const a = (1 - dp / lw) * 0.9; r += (coast[0] - r) * a; gg += (coast[1] - gg) * a; b += (coast[2] - b) * a; }
+      } else {
+        let n = 0, tot = 0;
+        const cs = [c00, c10, c01, c11], wv = [w00, w10, w01, w11];
+        for (let k = 0; k < 4; k++) {
+          const id = tr[cs[k]]; if (id < 0) continue; tot += wv[k];
+          let f = -1; for (let m = 0; m < n; m++) if (ids[m] === id) { f = m; break; }
+          if (f < 0) { ids[n] = id; ws[n] = wv[k]; n++; } else ws[f] += wv[k];
+        }
+        let bi = 0; for (let m = 1; m < n; m++) if (ws[m] > ws[bi]) bi = m;
+        let s2 = 0, i2 = -1; for (let m = 0; m < n; m++) if (m !== bi && ws[m] > s2) { s2 = ws[m]; i2 = m; }
+        const id = n ? ids[bi] : 0;
+        pix[pi] = id;
+        const col = cols[id];
+        const shade = Math.max(-0.09, Math.min(0.09, (g1 + g2) * -4.5));
+        const hi = Math.min(0.05, Math.max(0, (e - sea - 0.3) * 0.25));
+        r = col[0] * (1 + shade) + 255 * hi; gg = col[1] * (1 + shade) + 255 * hi; b = col[2] * (1 + shade) + 245 * hi;
+        r += grain * 7; gg += grain * 7; b += grain * 6;
+        // inner coastal tint
+        const dl = f / gm * sc;
+        const tint = Math.max(0, 1 - dl / (5 * S.dpr)) * 0.12;
+        r *= 1 - tint; gg *= 1 - tint; b *= 1 - tint;
+        if (n > 1) {
+          const marg = (ws[bi] - s2) / tot * sc * 0.5;
+          if (marg < bw * 1.6) {
+            const same = i2 >= 0 && own[ids[i2]] === own[id] && own[id] >= 0;
+            const a = Math.min(1, Math.max(0, 1 - (marg - bw * 0.4) / (bw * 1.2))) * (same ? 0.22 : 0.75);
+            r += (58 - r) * a; gg += (50 - gg) * a; b += (44 - b) * a;
+          }
+        }
+        if (dl < lw * 1.2) { const a = (1 - dl / (lw * 1.2)) * 0.95; r += (coast[0] - r) * a; gg += (coast[1] - gg) * a; b += (coast[2] - b) * a; }
+      }
+      D[o] = r; D[o + 1] = gg; D[o + 2] = b; D[o + 3] = 255;
+    }
+  }
+  const off = document.createElement('canvas'); off.width = PW; off.height = PH;
+  const oc = off.getContext('2d'); oc.putImageData(img, 0, 0);
+  // soft vignette for depth
+  const vg = oc.createRadialGradient(PW / 2, PH / 2, Math.min(PW, PH) * 0.35, PW / 2, PH / 2, Math.max(PW, PH) * 0.7);
+  vg.addColorStop(0, 'rgba(0,20,30,0)'); vg.addColorStop(1, 'rgba(0,20,30,0.28)');
+  oc.fillStyle = vg; oc.fillRect(0, 0, PW, PH);
+  S.base = off; S.pix = pix;
+}
+
+
+
+// outline/fill for a set of territories treated as one shape
+function highlightSet(tids, mode) {
+  const key = mode + ':' + tids.join(','); if (S.hl.has(key)) return S.hl.get(key);
+  const sc = S.scale, PW = cv.width, PH = cv.height, pix = S.pix, inSet = new Uint8Array(256);
+  let x0 = 1e9, y0 = 1e9, x1 = 0, y1 = 0;
+  for (const id of tids) { inSet[id] = 1; const b = S.world.territories[id].bbox; x0 = Math.min(x0, b.x0); y0 = Math.min(y0, b.y0); x1 = Math.max(x1, b.x1); y1 = Math.max(y1, b.y1); }
+  const pad = 4, X0 = Math.max(0, Math.floor(x0 * sc) - pad), Y0 = Math.max(0, Math.floor(y0 * sc) - pad);
+  const X1 = Math.min(PW, Math.ceil(x1 * sc) + pad), Y1 = Math.min(PH, Math.ceil(y1 * sc) + pad), w = X1 - X0, h = Y1 - Y0;
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'), img = g.createImageData(w, h), D = img.data;
+  const M = {
+    sel: { r: 2.2, fill: [255, 252, 240, 60], line: [22, 20, 18, 255] },
+    hov: { r: 1.6, fill: [255, 252, 240, 45], line: [255, 250, 236, 235] },
+    player: { r: 2.6, fill: [0, 0, 0, 0], line: [232, 185, 58, 255] },
+    tgt: { r: 1.6, fill: [255, 255, 255, 38], line: [255, 255, 255, 230] },
+    chosen: { r: 2.8, fill: [255, 180, 162, 70], line: [255, 140, 110, 255] },
+    fog: { r: 0, fill: [0, 0, 0, 0], line: [0, 0, 0, 0], hatch: [120, 124, 128, 175], under: [190, 192, 194, 120] },
+    fail: { r: 0, fill: [0, 0, 0, 0], line: [0, 0, 0, 0], hatch: [176, 44, 34, 120] }
+  }[mode];
+  const R = Math.max(1, Math.round(M.r * S.dpr)), P = Math.round(7 * S.dpr), lw = 1.6 * S.dpr;
+  const at = (X, Y) => X >= 0 && Y >= 0 && X < PW && Y < PH && pix[Y * PW + X] >= 0 && inSet[pix[Y * PW + X]];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const X = x + X0, Y = y + Y0; if (!at(X, Y)) continue;
+    const o = (y * w + x) * 4;
+    let col = M.fill;
+    if (M.hatch) col = ((X + Y) % P) < lw ? M.hatch : (M.under || M.fill);
+    else for (let k = 1; k <= R; k++) if (!at(X - k, Y) || !at(X + k, Y) || !at(X, Y - k) || !at(X, Y + k)) { col = M.line; break; }
+    D[o] = col[0]; D[o + 1] = col[1]; D[o + 2] = col[2]; D[o + 3] = col[3];
+  }
+  g.putImageData(img, 0, 0);
+  const res = { c, x: X0, y: Y0 }; S.hl.set(key, res); return res;
+}
+const blit = h => ctx.drawImage(h.c, h.x, h.y);
+
+// ---- labels -----------------------------------------------------------------
+const CAT_COL = { staple: '#4c8a4f', delicacy: '#a9466e', strategic: '#56677a', precious: '#caa12a', fail: '#c23b2e', pop: '#2b2722', fog: '#6b6f73', more: '#3d4a52' };
+const BW = 19, BH = 13, BG = 2;
+const CAT_ORDER = { staple: 0, delicacy: 1, strategic: 2, precious: 3 };
+function badgesFor(tid) {
+  const n = nationAt(tid), out = [];
+  if (!n) { // ruins: show leftover resources
+    const r = G() && G().ruins[tid]; if (r && S.showRes) for (const id of Object.keys(r.resources)) out.push({ code: RESOURCE_BY_ID[id].code, cat: RESOURCE_BY_ID[id].category, w: BW });
+    return out;
+  }
+  if (capitalOf(n) !== tid) return out;
+  ctx.font = `700 9.5px ${SANS}`;
+  if (fogged(n)) { out.push({ code: '?', cat: 'fog', w: BW + 6 }); return out; }
+  const popTxt = fmtPop(n.pop); out.push({ code: popTxt, cat: 'pop', w: Math.ceil(ctx.measureText(popTxt).width) + 8 });
+  if (!needsOf(n).survive) out.push({ code: '!', cat: 'fail', w: BW });
+  if (S.showRes) {
+    const ids = Object.keys(n.resources).filter(id => n.resources[id] > 0).sort((a, b) => CAT_ORDER[RESOURCE_BY_ID[a].category] - CAT_ORDER[RESOURCE_BY_ID[b].category] || RESOURCE_BY_ID[a].value - RESOURCE_BY_ID[b].value);
+    ids.slice(0, ids.length > 6 ? 5 : 6).forEach(id => out.push({ code: RESOURCE_BY_ID[id].code, cat: RESOURCE_BY_ID[id].category, w: BW }));
+    if (ids.length > 6) out.push({ code: '+' + (ids.length - 5), cat: 'more', w: BW + 2 });
+  }
+  return out;
+}
+function labelFor(t) {
+  const n = nationAt(t.id);
+  if (!n) return { text: 'Ruins of ' + t.name, kind: 'ruin', scale: 0.78 };
+  if (n.territories.length > 1 && capitalOf(n) !== t.id) return { text: t.name, kind: 'prov', scale: 0.72 };
+  return { text: n.name, kind: 'land', scale: n.territories.length > 1 ? 1.12 : 1, crown: n.id === G()?.player };
+}
+function fontFor(px, kind) {
+  if (kind === 'sea') return `italic 500 ${px}px ${SERIF}`;
+  if (kind === 'prov' || kind === 'ruin') return `italic 600 ${px}px ${SERIF}`;
+  return `600 ${px}px ${SERIF}`;
+}
+function placeLabels() {
+  const w = S.world, k = S.cw / w.width;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const placed = [];
+  const hit = b => placed.some(p => b.x0 < p.x1 && b.x1 > p.x0 && b.y0 < p.y1 && b.y1 > p.y0);
+  const inside = b => b.x0 >= 2 && b.y0 >= 2 && b.x1 <= S.cw - 2 && b.y1 <= S.ch - 2;
+  function measure(text, px, kind, spacing) { ctx.font = fontFor(px, kind); ctx.letterSpacing = spacing + 'px'; return ctx.measureText(text).width; }
+  function build(lines, px, kind, x, y, spacing, badges, crown) {
+    const lh = px * 1.08, cw = crown ? 16 : 0, tw = Math.max(...lines.map(l => measure(l, px, kind, spacing))) + cw;
+    const hh = lh * lines.length, nb = badges ? badges.length : 0;
+    const base = { lines, px, kind, x, y, lh, spacing, crown, cw };
+    if (!nb) return { ...base, x0: x - tw / 2 - 2, x1: x + tw / 2 + 2, y0: y - hh / 2 - 1, y1: y + hh / 2 + 1 };
+    const rw = badges.reduce((s, b) => s + b.w, 0) + (nb - 1) * BG, total = hh + 2 + BH, wd = Math.max(tw, rw);
+    const ty = y - total / 2 + hh / 2;
+    return { ...base, y: ty, badges, rw, by: ty + hh / 2 + 2 + BH / 2, x0: x - wd / 2 - 2, x1: x + wd / 2 + 2, y0: y - total / 2 - 1, y1: y + total / 2 + 1 };
+  }
+  const split = words => words.length > 1 ? [words.slice(0, -1).join(' '), words[words.length - 1]] : null;
+  const order = [...w.territories].sort((a, b) => {
+    const la = labelFor(a), lb = labelFor(b), pa = la.kind === 'land' ? 0 : 1, pb = lb.kind === 'land' ? 0 : 1;
+    return pa - pb || a.labelRadius - b.labelRadius;
+  });
+  S.labels = [];
+  for (const t of order) {
+    const L0 = labelFor(t), badges = badgesFor(t.id), words = L0.text.split(' ');
+    const base = Math.max(11, Math.min(23, Math.sqrt(t.areaCells) * k * 0.13)) * L0.scale;
+    let best = null;
+    const opts = [[L0.text]]; if (split(words)) opts.push(split(words));
+    if (words.length > 3) opts.push([words.slice(0, 2).join(' '), words.slice(2).join(' ')]);
+    outer: for (const f of [1, 0.88, 0.78, 0.68]) {
+      const px = Math.max(L0.kind === 'land' ? 10.5 : 9.5, base * f);
+      for (const cand of t.labelCandidates) {
+        const room = (cand.r * 2 + 3) * k;
+        for (const lines of opts) {
+          const L = build(lines, px, L0.kind, cand.x * k, cand.y * k, 0.3, badges, L0.crown);
+          if (L.x1 - L.x0 > room * 1.9 && lines.length === 1 && opts.length > 1) continue;
+          if (!hit(L) && inside(L)) { best = L; break outer; }
+        }
+      }
+    }
+    if (!best) {
+      const c0 = t.labelCandidates[0];
+      spiral: for (let r = 4; r <= 52; r += 4) for (let a = 0; a < 16; a++) {
+        const x = c0.x * k + Math.cos(a / 8 * Math.PI) * r, y = c0.y * k + Math.sin(a / 8 * Math.PI) * r;
+        const px = Math.round(x * S.dpr), py = Math.round(y * S.dpr);
+        if (px < 0 || py < 0 || px >= cv.width || py >= cv.height || S.pix[py * cv.width + px] !== t.id) continue;
+        for (const lines of opts.slice().reverse()) {
+          const L = build(lines, 9.5, L0.kind, x, y, 0.3, badges, L0.crown);
+          if (!hit(L) && inside(L)) { best = L; break spiral; }
+        }
+      }
+    }
+    if (!best && L0.kind !== 'land') continue; // provinces and ruins may go unlabelled rather than collide
+    if (!best) { const c = t.labelCandidates[0]; best = build(opts[opts.length - 1], 9.5, L0.kind, c.x * k, c.y * k, 0.3, badges, L0.crown); best.forced = true; }
+    best.id = t.id; placed.push(best); S.labels.push(best);
+  }
+  S.seaLabels = [];
+  for (const s of [...w.seas].sort((a, b) => b.areaCells - a.areaCells)) {
+    const big = s.kind === 'ocean';
+    const px = big ? Math.max(13, Math.min(19, k * 5.2)) : s.kind === 'lake' ? 11.5 : Math.max(12, Math.min(15.5, k * 4.2));
+    let done = null;
+    for (const cand of s.labelCandidates) {
+      for (const f of [1, 0.85]) {
+        const words = s.name.split(' ');
+        for (const lines of [[s.name], words.length > 2 ? [words.slice(0, -1).join(' '), words[words.length - 1]] : words.length === 2 ? words : null]) {
+          if (!lines) continue;
+          const L = build(lines, px * f, 'sea', cand.x * k, cand.y * k, big ? px * 0.32 : px * 0.18);
+          if ((L.x1 - L.x0) / 2 / k > cand.r * 3.2 + 6 && lines.length === 1) continue;
+          if (!hit(L) && inside(L)) { done = L; break; }
+        }
+        if (done) break;
+      }
+      if (done) break;
+    }
+    if (done) { done.id = s.id; placed.push(done); S.seaLabels.push(done); }
+  }
+}
+function drawCrown(x, y) {
+  ctx.beginPath(); ctx.moveTo(x, y + 5); ctx.lineTo(x + 0.6, y - 4); ctx.lineTo(x + 3.6, y - 1); ctx.lineTo(x + 6, y - 6);
+  ctx.lineTo(x + 8.4, y - 1); ctx.lineTo(x + 11.4, y - 4); ctx.lineTo(x + 12, y + 5); ctx.closePath();
+  ctx.fillStyle = '#e8b93a'; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = '#4a3205'; ctx.lineJoin = 'round'; ctx.stroke();
+}
+function drawLabel(L, emph) {
+  ctx.font = fontFor(L.px, L.kind); ctx.letterSpacing = L.spacing + 'px';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  L.lines.forEach((ln, j) => {
+    const y = L.y + (j - (L.lines.length - 1) / 2) * L.lh, x = L.x + (L.crown ? L.cw / 2 : 0);
+    if (L.kind === 'sea') { ctx.fillStyle = 'rgba(226,240,244,0.82)'; ctx.fillText(ln, x, y); return; }
+    ctx.lineJoin = 'round'; ctx.lineWidth = Math.min(3.2, L.px * 0.24);
+    ctx.strokeStyle = emph ? 'rgba(255,251,240,0.95)' : 'rgba(250,246,236,0.72)';
+    ctx.strokeText(ln, x, y);
+    ctx.fillStyle = L.kind === 'ruin' ? '#5b554b' : L.kind === 'prov' ? '#3c342b' : '#231d17';
+    ctx.fillText(ln, x, y);
+    if (L.crown && j === 0) { const tw = ctx.measureText(ln).width; drawCrown(x - tw / 2 - 16, y); }
+  });
+  if (L.badges) {
+    let bx = L.x - L.rw / 2; const by = L.by - BH / 2;
+    ctx.letterSpacing = '0px'; ctx.font = `700 9.5px ${SANS}`;
+    for (const b of L.badges) {
+      ctx.beginPath(); ctx.roundRect(bx, by, b.w, BH, 3.5);
+      ctx.fillStyle = CAT_COL[b.cat]; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,250,240,0.85)'; ctx.stroke();
+      ctx.fillStyle = b.cat === 'precious' ? '#2a2005' : '#fff';
+      ctx.fillText(b.code, bx + b.w / 2, by + BH / 2 + 0.5);
+      bx += b.w + BG;
+    }
+  }
+}
+
+function currentTargets() {
+  const me = playerNation();
+  if (!S.choice || !me || !me.alive || !['trade', 'attack', 'ally'].includes(S.choice.type)) return [];
+  return validTargets(S.world, G(), me.id, S.choice.type);
+}
+const tidsOfTarget = t => t.kind === 'ruin' ? [t.id] : G().nations[t.id].territories;
+
+function draw() {
+  const w = S.world; if (!w || !S.base) return;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(S.base, 0, 0);
+  const g = G(), me = playerNation();
+  if (g) for (const n of aliveNations(g)) {
+    if (fogged(n)) blit(highlightSet(n.territories, 'fog'));
+    else if (!needsOf(n).survive) blit(highlightSet(n.territories, 'fail'));
+  }
+  const targets = currentTargets();
+  for (const t of targets) blit(highlightSet(tidsOfTarget(t), 'tgt'));
+  if (S.hover >= 0) { const n = nationAt(S.hover); blit(highlightSet(n ? n.territories : [S.hover], 'hov')); }
+  if (S.inspect != null) { const tids = inspectTids(); if (tids) blit(highlightSet(tids, 'sel')); }
+  if (S.choice && S.choice.target) blit(highlightSet(tidsOfTarget(S.choice.target), 'chosen'));
+  if (me && me.alive) blit(highlightSet(me.territories, 'player'));
+  // sea routes
+  const k = S.cw / w.width, mine = new Set(me && me.alive ? me.territories : []);
+  ctx.setTransform(S.dpr, 0, 0, S.dpr, 0, 0);
+  ctx.lineCap = 'round';
+  for (const l of w.seaLinks) {
+    const on = mine.has(l.a) || mine.has(l.b);
+    if (g && ownerOf(l.a) === ownerOf(l.b) && ownerOf(l.a) >= 0) continue;
+    ctx.setLineDash(l.kind === 'route' ? [1, 5] : on ? [5, 4] : [2, 4]);
+    ctx.lineWidth = on ? 1.8 : 1.1;
+    ctx.strokeStyle = on ? 'rgba(255,214,140,0.9)' : 'rgba(240,250,250,0.45)';
+    ctx.beginPath(); ctx.moveTo(l.from.x * k, l.from.y * k); ctx.lineTo(l.to.x * k, l.to.y * k); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  for (const L of S.seaLabels) drawLabel(L, false);
+  const hovN = S.hover >= 0 ? ownerOf(S.hover) : null;
+  for (const L of S.labels) drawLabel(L, ownerOf(L.id) === hovN);
+  ctx.letterSpacing = '0px';
+}
+function inspectTids() {
+  const x = S.inspect; if (!x) return null;
+  if (x.kind === 'ruin') return G().owner[x.id] < 0 ? [x.id] : null;
+  const n = G().nations[x.id]; return n && n.alive ? n.territories : null;
+}
+
+/* ---------------------------- panels ---------------------------- */
+const needPill = (label, ok, critical) => `<span class="${ok ? 'ok' : critical ? 'bad' : 'no'}">${ok ? '✓' : '✗'} ${label}</span>`;
+const sw = c => `<span class="sw" style="background:${c}"></span>`;
+const rb = id => { const R = RESOURCE_BY_ID[id]; return `<span class="rb c-${R.category}">${R.code}</span>`; };
+function trendOf(n) { return n.prevPop > 0 ? (n.pop - n.prevPop) / n.prevPop : 0; }
+const fmtTrend = r => `<span class="${r >= 0 ? 'up' : 'down'}">${r >= 0 ? '▲ +' : '▼ '}${(r * 100).toFixed(1)}%</span>`;
+
+function nationCard(n, opts = {}) {
+  if (!n) return '';
+  const g = G();
+  if (fogged(n)) return `<h2>${sw('#8a8f94')}${esc(n.name)}</h2>
+    <p class="sub">${esc(capFirst(n.tribeName))} · ${n.territories.length} territor${n.territories.length === 1 ? 'y' : 'ies'}</p>
+    <p class="fogmsg">Isolated. Population, resources, talents and needs are unknown until someone attacks them.</p>`;
+  const nd = needsOf(n), ids = Object.keys(n.resources).filter(id => n.resources[id] > 0)
+    .sort((a, b) => CAT_ORDER[RESOURCE_BY_ID[a].category] - CAT_ORDER[RESOURCE_BY_ID[b].category]);
+  const isMe = n.id === g.player;
+  return `<h2>${isMe ? CROWN : ''}${sw(n.color)}${esc(n.name)}</h2>
+    <p class="sub">${esc(capFirst(n.tribeName))}${n.formerly ? ` · formerly ${esc(n.formerly)}` : ''} · ${n.territories.length} territor${n.territories.length === 1 ? 'y' : 'ies'}${isMe ? '' : ` · ${n.personality}`}${n.isolated ? ' · <b>isolated</b>' : ''}</p>
+    <div class="big"><div><strong>${fmtPop(n.pop)}</strong>population</div><div><strong>${fmtTrend(trendOf(n))}</strong>last turn</div><div><strong>${wealthOf(n)}</strong>wealth</div></div>
+    <div class="need">${needPill('Survive', nd.survive, true)}${needPill('Enjoy', nd.enjoy)}${needPill('Thrive', nd.thrive)}</div>
+    <p class="sub tal">Talent${n.talents.length > 1 ? 's' : ''}: ${n.talents.map(t => `<b>${esc(TALENT_BY_ID[t].name)}</b>${TALENT_BY_ID[t].art ? ' (art)' : ''}`).join(', ')}</p>
+    ${opts.noRes ? '' : `<div class="res">${ids.length ? ids.map(id => { const R = RESOURCE_BY_ID[id];
+      return `${rb(id)}<span>${esc(R.name)}</span><em>${n.resources[id]} × ${R.value} = ${n.resources[id] * R.value}</em>`; }).join('') : '<span class="none" style="grid-column:1/-1">No resources</span>'}</div>`}`;
+}
+
+function renderMe() {
+  const g = G(), el = $('me');
+  if (!g) { el.innerHTML = ''; return; }
+  if (g.player == null) {
+    const pick = S.inspect && S.inspect.kind === 'nation' ? g.nations[S.inspect.id] : null;
+    el.innerHTML = `<h2>Choose your nation</h2><p class="sub">Click any nation on the map to look at it, then lead it. The other nineteen are run by the computer.</p>
+      ${pick ? `<div class="card">${nationCard(pick)}<button class="pri wide" id="playas" type="button">Lead ${esc(pick.tribeName)}</button></div>` : ''}`;
+    if (pick) $('playas').onclick = () => { g.player = pick.id; logEvent(g, `You now lead ${pick.tribeName} of ${pick.name}.`, 'info', [pick.id]); S.inspect = null; save(); renderAll(); refreshMap(); };
+    return;
+  }
+  const me = g.nations[g.player];
+  if (g.playerFallen || !me || !me.alive) {
+    el.innerHTML = `<h2>Your nation has fallen</h2><p class="sub">${esc(me ? me.name : 'Your nation')} is gone. You can watch the world carry on, or start a new game.</p>`;
+    return;
+  }
+  const ids = Object.keys(me.resources).filter(id => me.resources[id] > 0).sort((a, b) => CAT_ORDER[RESOURCE_BY_ID[a].category] - CAT_ORDER[RESOURCE_BY_ID[b].category]);
+  el.innerHTML = `<div class="card mine">${nationCard(me, { noRes: true })}
+    <details${ids.length <= 5 ? ' open' : ''}><summary>Resources · ${ids.length} kinds · wealth ${wealthOf(me)}</summary><div class="res">${ids.map(id => { const R = RESOURCE_BY_ID[id];
+      return `${rb(id)}<span>${esc(R.name)}</span><em>${me.resources[id]} × ${R.value} = ${me.resources[id] * R.value}</em>`; }).join('') || '<span class="none" style="grid-column:1/-1">No resources</span>'}</div></details></div>`;
+}
+
+function renderActions() {
+  const g = G(), el = $('act');
+  if (!g || g.player == null) { el.innerHTML = ''; return; }
+  const me = g.nations[g.player], fallen = g.playerFallen || !me || !me.alive;
+  if (fallen) { el.innerHTML = `<button class="pri wide" id="end" type="button">Watch turn ${g.turn}</button>`; $('end').onclick = () => playTurn({ type: 'pass' }); return; }
+  const c = S.choice || { type: null };
+  const acts = [['trade', 'Trade'], ['attack', 'Attack'], ['ally', 'Ally'], ['isolate', me.isolated ? 'End isolation' : 'Isolate'], ['pass', 'Pass']];
+  const counts = { trade: validTargets(S.world, g, me.id, 'trade').length, attack: validTargets(S.world, g, me.id, 'attack').length, ally: validTargets(S.world, g, me.id, 'ally').length };
+  let detail = '';
+  if (me.isolated && c.type !== 'isolate') detail = `<p class="hint">You are isolated: you pass every turn until you end isolation (that uses this turn's action).</p>`;
+  else if (['trade', 'attack', 'ally'].includes(c.type)) {
+    const ts = currentTargets();
+    detail = `<p class="hint">Choose a target on the map or here.</p><div class="chips">${ts.map(t => {
+      const o = t.kind === 'nation' ? g.nations[t.id] : null, on = c.target && c.target.key === t.key;
+      const label = o ? o.name : 'Ruins of ' + S.world.territories[t.id].name, col = o ? o.color : RUIN_COLOR;
+      return `<button class="chip${on ? ' on' : ''}" type="button" data-tgt="${t.key}">${sw(col)}${esc(label)}${t.link !== 'land' ? ` <small>${t.link === 'strait' ? 'by strait' : 'by sea'}</small>` : ''}</button>`;
+    }).join('') || '<span class="none">No valid targets</span>'}</div>`;
+    if (c.target) detail += actionDetail(me, c);
+  } else if (c.type === 'isolate') detail = `<p class="hint">${me.isolated ? 'Open your borders again. Others will see your lands.' : 'Close your borders: you will pass every turn and others will not see your lands, but you can still be attacked.'}</p>`;
+  else if (c.type === 'pass') detail = `<p class="hint">Do nothing this turn.</p>`;
+  el.innerHTML = `<h3>Your move · turn ${g.turn}</h3>
+    <div class="acts">${acts.map(([k, l]) => {
+      const dis = (me.isolated && k !== 'isolate' && k !== 'pass') || (counts[k] === 0);
+      return `<button type="button" data-act="${k}" class="${c.type === k ? 'on' : ''}"${dis ? ' disabled' : ''}>${l}</button>`; }).join('')}</div>
+    ${detail}
+    <button class="pri wide" id="end" type="button"${readyAction() ? '' : ' disabled'}>${endLabel()}</button>`;
+  el.querySelectorAll('[data-act]').forEach(b => b.onclick = () => { S.choice = { type: b.dataset.act }; renderActions(); draw(); });
+  el.querySelectorAll('[data-tgt]').forEach(b => b.onclick = () => chooseTarget(currentTargets().find(t => t.key === b.dataset.tgt)));
+  const gv = $('give'), gt = $('get');
+  if (gv) gv.onchange = () => { S.choice.give = gv.value; renderActions(); };
+  if (gt) gt.onchange = () => { S.choice.get = gt.value; renderActions(); };
+  $('end').onclick = () => { const a = readyAction(); if (a) playTurn(a); };
+}
+function actionDetail(me, c) {
+  const g = G(), t = c.target;
+  if (c.type === 'attack') {
+    if (t.kind === 'ruin') return `<p class="hint">Empty land: claim it at no cost${Object.keys(g.ruins[t.id]?.resources || {}).length ? ' along with what was left behind' : ''}.</p>`;
+    const o = g.nations[t.id], wc = winChance(me, o);
+    return `<p class="hint">Win chance about <b>${Math.round(wc * 100)}%</b>. If you win, choose: raid for ${Math.round(CONFIG.raidShare * 100)}% of their resources, or conquer everything for ${Math.round(CONFIG.conquestCost * 100)}% of your population. Losing costs you ${Math.round(CONFIG.battle.loserLoss * 100)}% of your people.</p>`;
+  }
+  if (c.type === 'ally') {
+    const o = g.nations[t.id];
+    return `<p class="hint">Propose that ${esc(o.tribeName)} and your people become one nation, sharing all resources and talents. They agree if it fills one of their needs, or if both of you are weak and threatened.</p>`;
+  }
+  const o = g.nations[t.id];
+  const mine = Object.keys(me.resources).filter(id => me.resources[id] > 0), theirs = Object.keys(o.resources).filter(id => o.resources[id] > 0);
+  if (!c.give || !mine.includes(c.give)) c.give = mine[0];
+  if (!c.get || !theirs.includes(c.get)) c.get = theirs.find(id => !me.resources[id]) || theirs[0];
+  const opt = (ids, sel, n) => ids.map(id => `<option value="${id}"${id === sel ? ' selected' : ''}>${esc(RESOURCE_BY_ID[id].name)} (value ${RESOURCE_BY_ID[id].value}, have ${n.resources[id]})</option>`).join('');
+  const likely = c.give !== c.get && acceptsTradePreview(o, me, c.give, c.get);
+  return `<div class="trade"><label for="give">You give one unit of</label><select id="give">${opt(mine, c.give, me)}</select>
+    <label for="get">for one unit of</label><select id="get">${opt(theirs, c.get, o)}</select></div>
+    <p class="hint">${c.give === c.get ? 'Pick two different resources.' : likely ? 'They are likely to accept.' : 'They will probably refuse: offer something they need or something worth more.'}</p>`;
+}
+function acceptsTradePreview(o, me, give, get) { return acceptsTrade(o, me, give, get); }
+function readyAction() {
+  const c = S.choice; if (!c || !c.type) return { type: 'pass' };
+  if (c.type === 'pass' || c.type === 'isolate') return { type: c.type };
+  if (!c.target) return null;
+  if (c.type === 'trade' && (!c.give || !c.get || c.give === c.get)) return null;
+  return { type: c.type, target: c.target, give: c.give, get: c.get };
+}
+function endLabel() {
+  const c = S.choice; if (!c || !c.type) return 'Pass and end turn';
+  const names = { trade: 'Trade', attack: 'Attack', ally: 'Propose union', isolate: playerNation()?.isolated ? 'End isolation' : 'Isolate', pass: 'Pass' };
+  return `${names[c.type]} and end turn`;
+}
+function chooseTarget(t) { if (!t || !S.choice) return; S.choice.target = t; S.choice.give = S.choice.get = null; renderActions(); draw(); }
+
+function renderInfo() {
+  const g = G(), el = $('info'); if (!g) return;
+  let tid = S.hover >= 0 ? S.hover : null, html = '';
+  let x = tid != null ? (ownerOf(tid) >= 0 ? { kind: 'nation', id: ownerOf(tid) } : { kind: 'ruin', id: tid }) : S.inspect;
+  if (g.player == null) x = null;
+  if (x && x.kind === 'nation') { const n = g.nations[x.id]; if (n && n.alive && n.id !== g.player) html = nationCard(n); }
+  else if (x && x.kind === 'ruin' && g.owner[x.id] < 0) {
+    const r = g.ruins[x.id] || { resources: {} }, ids = Object.keys(r.resources);
+    html = `<h2>${sw(RUIN_COLOR)}Ruins of ${esc(S.world.territories[x.id].name)}</h2><p class="sub">Empty land${r.from ? `, once part of ${esc(r.from)}` : ''}. Any neighbour can claim it with Attack at no cost.</p>
+      <div class="res">${ids.length ? ids.map(id => `${rb(id)}<span>${esc(RESOURCE_BY_ID[id].name)}</span><em>${r.resources[id]} left</em>`).join('') : '<span class="none" style="grid-column:1/-1">Nothing left</span>'}</div>`;
+  }
+  el.innerHTML = html ? `<div class="card">${html}</div>` : '';
+}
+
+function renderBoard() {
+  const g = G(), el = $('board'); if (!g) return;
+  const list = aliveNations(g).sort((a, b) => (fogged(a) - fogged(b)) || b.pop - a.pop);
+  const sted = n => fogged(n) ? '<span class="sted"><i>?</i><i>?</i><i>?</i></span>' : (nd => `<span class="sted"><i class="${nd.survive ? 'y' : 'x'}">S</i><i class="${nd.enjoy ? 'y' : ''}">E</i><i class="${nd.thrive ? 'y' : ''}">T</i></span>`)(needsOf(n));
+  el.innerHTML = `<h3>Leaderboard · ${list.length} nations</h3><div class="rows"><div class="row hd"><span>#</span><span>Nation</span><span>Needs</span><em>People</em></div>${list.map((n, i) =>
+    `<div class="row${n.id === g.player ? ' me' : ''}" tabindex="0" role="button" data-nid="${n.id}"><span class="rk">${fogged(n) ? '–' : i + 1}</span><span class="nm">${sw(n.color)}${n.id === g.player ? CROWN : ''}${esc(n.name)}${n.territories.length > 1 ? ` <small>×${n.territories.length}</small>` : ''}</span>${sted(n)}<em>${fogged(n) ? '?' : fmtPop(n.pop)}</em></div>`).join('')}</div>
+    <p class="hint">Merges ${g.stats.merges} · conquests ${g.stats.conquests} · raids ${g.stats.raids || 0} · collapses ${g.stats.collapses} · battles ${g.stats.battles} · trades ${g.stats.trades}</p>`;
+  el.querySelectorAll('[data-nid]').forEach(r => { const f = () => { S.inspect = { kind: 'nation', id: +r.dataset.nid }; renderInfo(); renderMe(); draw(); }; r.onclick = f; r.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); f(); } }; });
+}
+function renderLog() {
+  const g = G(), el = $('log'); if (!g) return;
+  el.innerHTML = g.log.slice().reverse().map(e => `<li class="k-${e.kind}${e.p ? ' p' : ''}"><b>Turn ${e.t}</b> ${esc(e.text)}</li>`).join('');
+}
+function renderHeader() {
+  const g = G(); $('turn').textContent = g ? `Turn ${g.turn}` : '';
+  const me = playerNation();
+  $('mystat').innerHTML = me && me.alive && !g.playerFallen ? `${CROWN}<b>${esc(me.name)}</b> ${fmtPop(me.pop)} ${fmtTrend(trendOf(me))}` : '';
+}
+function renderLegend() {
+  const cats = [['staple', 'Staples'], ['delicacy', 'Delicacies'], ['strategic', 'Strategic'], ['precious', 'Precious']];
+  $('legend').innerHTML = cats.map(([c, lbl]) => `<div class="grp"><b>${lbl}</b>${RESOURCES.filter(r => r.category === c).map(r =>
+    `<span title="Base value ${r.value}"><span class="rb c-${c}">${r.code}</span>${esc(r.name)} ${r.value}</span>`).join('')}</div>`).join('') +
+    `<div class="grp"><span><span class="hatch"></span>No staple: shrinking</span><span><span class="hatch fogk"></span>Isolated (unknown)</span><span><span class="rb c-pop">85k</span>population</span>
+     <label><input type="checkbox" id="showres"${S.showRes ? ' checked' : ''}> Resource badges</label></div>`;
+  $('showres').addEventListener('change', e => { S.showRes = e.target.checked; placeLabels(); draw(); });
+}
+function renderAll() { renderHeader(); renderMe(); renderActions(); renderInfo(); renderBoard(); renderLog(); }
+
+/* ---------------------------- turn flow ---------------------------- */
+function playTurn(action) {
+  if (S.busy) return; S.busy = true;
+  const g = G();
+  beginTurn(S.world, g, action);
+  const finish = () => { finishTurn(S.world, g); S.choice = null; save(); refreshMap(); renderAll(); S.busy = false; showProposals(); };
+  if (g.conquestChoice) {
+    const d = g.nations[g.conquestChoice.defender], me = g.nations[g.conquestChoice.attacker];
+    refreshMap(); renderAll();
+    const plan = g.conquestChoice.raid, cnt = {}; plan.forEach(id => cnt[id] = (cnt[id] || 0) + 1);
+    const allIds = Object.keys(d.resources).filter(id => d.resources[id] > 0);
+    modal(`<h2>Victory over ${esc(d.tribeName)}</h2>
+      <p><b>Raid</b> (take ${Math.round(CONFIG.raidShare * 100)}% of their resources) or <b>Conquer</b> (take everything, costs ${Math.round(CONFIG.conquestCost * 100)}% of your population)?</p>
+      <h3>A raid carries off</h3><div class="res">${Object.keys(cnt).length ? Object.keys(cnt).map(id => `${rb(id)}<span>${esc(RESOURCE_BY_ID[id].name)}</span><em>${cnt[id]} unit${cnt[id] > 1 ? 's' : ''}</em>`).join('') : '<span class="none" style="grid-column:1/-1">Nothing: they have no resources</span>'}</div>
+      <h3>Conquest takes</h3><p class="sub">${esc(d.name)} with its ${fmtPop(d.pop)} people, ${d.talents.map(t => esc(TALENT_BY_ID[t].name)).join(', ')}, and all resources${allIds.length ? ` (${allIds.map(id => esc(RESOURCE_BY_ID[id].name) + (d.resources[id] > 1 ? ' ×' + d.resources[id] : '')).join(', ')})` : ''}. You lose about ${fmtPop(me.pop * CONFIG.conquestCost)} of your people.</p>`,
+      [['Raid', false], ['Conquer', true]], take => { resolveConquest(S.world, g, take); finish(); });
+  } else finish();
+}
+function showProposals() {
+  const g = G(); const p = g.pending.shift();
+  if (!p) { save(); return; }
+  const a = g.nations[p.from];
+  if (!a || !a.alive) return showProposals();
+  const body = p.type === 'trade'
+    ? `<p>${esc(capFirst(a.tribeName))} of ${esc(a.name)} offer one unit of <b>${esc(RESOURCE_BY_ID[p.give].name)}</b> in exchange for one unit of your <b>${esc(RESOURCE_BY_ID[p.get].name)}</b>.</p>`
+    : `<p>${esc(capFirst(a.tribeName))} of ${esc(a.name)} propose that your peoples unite as one nation, sharing all lands, resources and talents. You would lead the new nation.</p>`;
+  modal(`<h2>${p.type === 'trade' ? 'Trade offer' : 'Proposal of union'}</h2>${body}<div class="card">${nationCard(a)}</div>`,
+    [['Decline', false], ['Accept', true]], accept => { resolveProposal(S.world, g, p, accept); save(); refreshMap(); renderAll(); showProposals(); });
+}
+function modal(html, buttons, cb) {
+  const m = $('modal');
+  m.innerHTML = `<div class="dlg" role="dialog" aria-modal="true">${html}<div class="btns">${buttons.map(([l], i) => `<button type="button" data-i="${i}" class="${i === buttons.length - 1 ? 'pri' : ''}">${esc(l)}</button>`).join('')}</div></div>`;
+  m.hidden = false;
+  m.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { m.hidden = true; m.innerHTML = ''; cb(buttons[+b.dataset.i][1]); });
+  const last = m.querySelector('.btns button:last-child'); if (last) last.focus();
+}
+
+/* ---------------------------- persistence ---------------------------- */
+function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(G())); } catch (e) { /* storage unavailable: play continues unsaved */ } }
+function readSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s && s.v === 1 && s.nations ? s : null; } catch (e) { return null; } }
+
+function setUrl(seed) {
+  try { const u = new URL(location.href); u.searchParams.set('seed', seed); u.hash = 'seed-' + seed.replace(/[^A-Za-z0-9-]/g, ''); history.replaceState(null, '', u); } catch (e) { /* sandboxed */ }
+}
+function startGame(seed, state) {
+  seed = String(seed).trim().slice(0, 40) || String(Date.now() % 1e6);
+  S.world = generateWorld(seed);
+  S.game = state || newGame(S.world);
+  window.world = S.world;
+  S.hover = -1; S.inspect = null; S.choice = null;
+  $('seed').value = seed; setUrl(seed);
+  if (!state) save();
+  layout(); renderAll();
+}
+const newSeed = () => String(Math.floor(Math.random() * 900000) + 100000);
+function confirmNew(seed) {
+  const g = G();
+  if (!g || g.player == null || g.turn <= 1) return startGame(seed);
+  modal(`<h2>Start a new game?</h2><p>Your current game (turn ${g.turn}) will be replaced.</p>`, [['Keep playing', false], ['New game', true]], ok => { if (ok) startGame(seed); });
+}
+
+/* ---------------------------- input ---------------------------- */
+function pickAt(ev) {
+  const r = cv.getBoundingClientRect();
+  const x = Math.floor((ev.clientX - r.left) * S.dpr), y = Math.floor((ev.clientY - r.top) * S.dpr);
+  if (!S.pix || x < 0 || y < 0 || x >= cv.width || y >= cv.height) return -1;
+  return S.pix[y * cv.width + x];
+}
+let infoTimer = 0;
+cv.addEventListener('mousemove', ev => {
+  const tid = pickAt(ev);
+  if (tid !== S.hover) { S.hover = tid; draw(); clearTimeout(infoTimer); infoTimer = setTimeout(renderInfo, 40); }
+  if (tid >= 0) {
+    const n = nationAt(tid), t = S.world.territories[tid], wr = wrap.getBoundingClientRect();
+    let h;
+    if (!n) h = `<b>Ruins of ${esc(t.name)}</b><span>Empty land, claimable by any neighbour</span>`;
+    else if (fogged(n)) h = `<b>${esc(n.name)}</b><span>${esc(capFirst(n.tribeName))} · isolated, unknown</span>`;
+    else { const nd = needsOf(n);
+      h = `<b>${esc(n.name)}</b><span>${esc(capFirst(n.tribeName))}${n.territories.length > 1 ? ` · ${esc(t.name)}` : ''}</span><br>${fmtPop(n.pop)} people ${fmtTrend(trendOf(n))} · wealth ${wealthOf(n)}<br>${nd.survive ? 'Survives' : '<i class="warn">Cannot Survive</i>'} · ${nd.enjoy ? 'Enjoys' : 'no Enjoy'} · ${nd.thrive ? 'Thrives' : 'no Thrive'}<br><span>${n.talents.map(x => TALENT_BY_ID[x].name).join(', ')}</span>`; }
+    const tg = currentTargets().find(x => x.key === (n ? 'n:' + n.id : 'r:' + tid));
+    if (tg) h += `<br><span class="tgtnote">Click to ${S.choice.type === 'ally' ? 'propose union with' : S.choice.type} ${n ? 'them' : 'claim it'}</span>`;
+    tip.innerHTML = h; tip.style.display = 'block';
+    let x = ev.clientX - wr.left + 16, y = ev.clientY - wr.top + 16;
+    if (x + tip.offsetWidth > wr.width) x = ev.clientX - wr.left - tip.offsetWidth - 12;
+    if (y + tip.offsetHeight > wr.height) y = ev.clientY - wr.top - tip.offsetHeight - 12;
+    tip.style.left = x + 'px'; tip.style.top = y + 'px';
+  } else tip.style.display = 'none';
+});
+cv.addEventListener('mouseleave', () => { tip.style.display = 'none'; S.hover = -1; draw(); renderInfo(); });
+cv.addEventListener('click', ev => {
+  const tid = pickAt(ev); if (tid < 0) { S.inspect = null; renderMe(); renderInfo(); draw(); return; }
+  const o = ownerOf(tid), key = o >= 0 ? 'n:' + o : 'r:' + tid;
+  const tg = currentTargets().find(x => x.key === key);
+  if (tg) { chooseTarget(tg); return; }
+  S.inspect = o >= 0 ? { kind: 'nation', id: o } : { kind: 'ruin', id: tid };
+  renderMe(); renderInfo(); draw();
+});
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && $('modal').hidden) { S.choice = null; S.inspect = null; renderActions(); renderMe(); renderInfo(); draw(); } });
+$('new').addEventListener('click', () => confirmNew(newSeed()));
+$('go').addEventListener('click', () => confirmNew($('seed').value));
+$('seed').addEventListener('keydown', ev => { if (ev.key === 'Enter') confirmNew($('seed').value); });
+$('copy').addEventListener('click', async () => {
+  const b = $('copy');
+  try { const u = new URL(location.href); u.searchParams.set('seed', S.world.seed); await navigator.clipboard.writeText(u.href); b.textContent = 'Copied'; }
+  catch (e) { b.textContent = 'Seed: ' + S.world.seed; }
+  setTimeout(() => b.textContent = 'Copy link', 1600);
+});
+let rt = 0;
+const ro = new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(layout, 120); });
+ro.observe(wrap);
+
+/* ---------------------------- boot + test hooks ---------------------------- */
+window.PowerAndPolitics = { generateWorld, RESOURCES, TALENTS, CONFIG, assignEconomy, newGame, endTurn, beginTurn, finishTurn, resolveConquest, applyAction, validTargets, resolveProposal, needsOf };
+window.__mapState = S;
+window.__pp = {
+  get state() { return S.game; }, get world() { return S.world; },
+  choose(id) { S.game.player = id; save(); renderAll(); refreshMap(); },
+  randomAction() {
+    const g = S.game, me = playerNation(); if (!me || !me.alive) return { type: 'pass' };
+    const types = ['pass', 'pass', 'trade', 'attack', 'ally', 'isolate'], type = types[Math.floor(Math.random() * types.length)];
+    if (type === 'pass' || type === 'isolate') return { type };
+    const ts = validTargets(S.world, g, me.id, type); if (!ts.length) return { type: 'pass' };
+    const t = ts[Math.floor(Math.random() * ts.length)];
+    if (type !== 'trade') return { type, target: t };
+    const o = g.nations[t.id], give = Object.keys(me.resources)[0], get = Object.keys(o.resources).find(x => x !== give);
+    return get ? { type, target: t, give, get } : { type: 'pass' };
+  },
+  turn(action, acceptAll) {
+    endTurn(S.world, S.game, action);
+    let p; while ((p = S.game.pending.shift())) resolveProposal(S.world, S.game, p, acceptAll == null ? Math.random() < 0.5 : acceptAll);
+    S.choice = null; save(); refreshMap(); renderAll();
+  }
+};
+renderLegend();
+{
+  const qs = new URLSearchParams(location.search).get('seed');
+  const hs = /^#seed-([A-Za-z0-9-]+)$/.exec(location.hash);
+  const urlSeed = qs || (hs && hs[1]);
+  const saved = readSave();
+  if (saved) {
+    startGame(saved.seed, saved);
+    const me = saved.player != null ? saved.nations[saved.player] : null;
+    modal(`<h2>Welcome back</h2><p>Continue your game on seed <b>${esc(saved.seed)}</b>, turn ${saved.turn}${me ? `, leading ${esc(me.tribeName)} of ${esc(me.name)}` : ''}? Or start a new game${urlSeed && urlSeed !== saved.seed ? ` on seed <b>${esc(urlSeed)}</b>` : ''}.</p>`,
+      [['New game', false], ['Continue', true]], cont => { if (!cont) startGame(urlSeed && urlSeed !== saved.seed ? urlSeed : newSeed()); });
+  } else startGame(urlSeed || newSeed());
+}
+}
+</script>
+</body>
+</html>
