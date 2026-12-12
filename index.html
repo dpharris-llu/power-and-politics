@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Power and Politics — World Map</title>
-<meta name="claude:search" content="Power and Politics, a turn-based strategy game on a procedurally generated fantasy world map. You lead one of twenty tribes and each turn trade, open embassies, spy, declare war, fight multi-turn wars tracked by a war score, make peace, ally, isolate or pass, while nineteen computer tribes do the same; population is the score. Fog of war hides other nations until you learn about them through embassies, trade, spies or battle. Shows a clean atlas map with a crowned gold-outlined player nation, a world wars list, a leaderboard and a chronicle of events. Similar to a light grand-strategy or diplomacy board game.">
+<meta name="claude:search" content="Power and Politics, a turn-based strategy game on a procedurally generated fantasy world map. You lead one of twenty tribes and each turn trade, open embassies, spy, declare war, fight multi-turn wars tracked by a war score, make peace, ally, isolate or pass, while nineteen computer tribes do the same, each of their turns animated on the map; population is the score. Fog of war hides other nations until you learn about them through embassies, trade, spies or battle. Shows a clean atlas map with a crowned gold-outlined player nation, a world wars list, a leaderboard and a chronicle of events. Similar to a light grand-strategy or diplomacy board game.">
 <style>
 :root{color-scheme:dark;--bg:#0d2a2e;--bg2:#12363b;--line:#24525a;--ink:#eaf2ef;--mute:#a9c3c0;--acc:#ffb4a2;--gold:#e8b93a}
 *{box-sizing:border-box;min-width:0}
@@ -114,6 +114,12 @@ h3{font-size:13px;font-weight:600;color:var(--mute);margin:10px 0 6px}
   main{display:flex;flex-direction:column}#left,aside{display:contents}#wrap{flex:none;order:1}
   #info{order:2}#act{order:3}#me{order:4}#wars{order:5}#board{order:6}#key{order:7}#chron{order:8}
   aside>div{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:12px}aside>div:empty{display:none}}
+#fx{position:absolute;pointer-events:none;z-index:1}
+#cap{position:absolute;z-index:3;left:50%;transform:translateX(-50%);background:rgba(10,24,27,.88);border:1px solid var(--line);border-radius:10px;padding:7px 14px;text-align:center;max-width:92%;box-shadow:0 6px 20px rgba(0,0,0,.35);pointer-events:none}
+#cap b{display:block;font:600 17px "Palatino Linotype",Palatino,Georgia,serif;color:#fff3d6}#cap small{display:block;color:var(--mute);font-size:12px;letter-spacing:.04em}#cap span{display:block;font-size:14px}
+#pbar{position:absolute;z-index:3;display:flex;gap:6px;background:rgba(10,24,27,.88);border:1px solid var(--line);border-radius:10px;padding:5px}
+#pbar[hidden]{display:none}#pbar button{min-height:40px;min-width:56px;padding:0 12px;font-size:14px}
+body.playing #act .acts button,body.playing #act #end,body.playing .qa button{opacity:.45}
 </style>
 </head>
 <body>
@@ -132,7 +138,7 @@ h3{font-size:13px;font-weight:600;color:var(--mute);margin:10px 0 6px}
 </header>
 <main>
   <div id="left">
-    <div id="wrap"><canvas id="map" aria-label="World map"></canvas><div id="tip"></div></div>
+    <div id="wrap"><canvas id="map" aria-label="World map"></canvas><canvas id="fx" aria-hidden="true"></canvas><div id="cap" role="status" aria-live="polite" hidden></div><div id="pbar" hidden><button type="button" id="pb-play" aria-label="Pause">❚❚ Pause</button><button type="button" id="pb-skip">Skip turn ⏭</button><button type="button" id="pb-speed" aria-label="Playback speed">1×</button></div><div id="tip"></div></div>
     <details id="key"></details>
     <section id="chron"><h3>Chronicle</h3><ul id="log" aria-live="polite"></ul></section>
   </div>
@@ -944,7 +950,8 @@ const CONFIG = {
     embassyChance: { aggressive: 0.02, trader: 0.08, isolationist: 0.01 }, embassyMaxCostShare: 0.05,
     spyOnPlayerChance: 0.012, retaliateChance: { aggressive: 0.95, trader: 0.6, isolationist: 0.2 }, grudgeRevengeChance: 0.45, counterNeedBonus: 1.5, playerPeaceAcceptIfLosing: 0.85
   },
-  log: { keep: 400 }
+  log: { keep: 400 },
+  aiTurnAnimMs: 3000    // playback time per computer tribe's turn at 1× speed (the end-of-turn step takes half)
 };
 const RUIN_COLOR = '#b4ad9e';
 
@@ -974,6 +981,12 @@ const isFogged = (st, n) => n.isolated && !n.revealed && n.id !== st.player;
 const who = (st, n, cap) => n.id === st.player ? (cap ? 'You' : 'you') : (cap ? capFirst(n.tribeName) : n.tribeName);
 const theirs = (st, n) => n.id === st.player ? 'your' : 'their';
 
+// the first of `ids` where the player has a working embassy (alive, not isolated), or undefined
+const embassyHostAmong = (st, ids) => st.player == null ? undefined : ids.find(id => hasEmbassy(st, st.player, id) && st.nations[id] && st.nations[id].alive && !st.nations[id].isolated);
+// may the player see a private event between these nations? (same rule as the chronicle)
+const seenBy = (st, ids) => st.player != null && (ids.includes(st.player) || embassyHostAmong(st, ids) !== undefined);
+// animation cues: recorded only while the UI records a turn for playback (st._fx exists); plain data, no effect on the game
+const fx = (st, e) => { if (st._fx) st._fx.push(e); };
 // The chronicle is what the player's nation could know.
 // public events (wars, peace, battles, conquests, unions, isolation, collapses) are always shown;
 // priv events (trades, embassies, rejected unions, raid loot) only when the player is a party or
@@ -983,7 +996,7 @@ function logEvent(st, text, kind, involves, priv) {
   const p = pl != null && ids.includes(pl);
   let hidden = false;
   if (priv && !p) {
-    const host = pl == null ? undefined : ids.find(id => hasEmbassy(st, pl, id) && st.nations[id] && st.nations[id].alive && !st.nations[id].isolated);
+    const host = embassyHostAmong(st, ids);
     if (host === undefined) hidden = true; else text = text.replace(/\.?$/, ` (via your embassy in ${st.nations[host].name}).`);
   }
   st.log.push({ t: st.turn, text, kind: kind || 'info', p, priv: hidden });
@@ -1072,6 +1085,7 @@ function declareWar(world, st, a, b) {
   (st.wars || (st.wars = [])).push(newWar(st, a.id, b.id));
   st.stats.warsDeclared = (st.stats.warsDeclared || 0) + 1;
   logEvent(st, `⚔ ${who(st, a, 1)} declared war on ${who(st, b)}.`, 'war', [a.id, b.id]);
+  fx(st, { k: 'war', a: a.id, b: b.id, vis: true });
   closeEmbassy(st, a.id, b.id, 'expelled'); closeEmbassy(st, b.id, a.id, 'expelled');
 }
 function endWar(st, w, why) {
@@ -1081,6 +1095,7 @@ function endWar(st, w, why) {
   st.stats.warTurns = (st.stats.warTurns || 0) + (w.end - w.start);
   const E = st.stats.warEnds || (st.stats.warEnds = {}); E[why] = (E[why] || 0) + 1;
   const A = st.nations[w.a], B = st.nations[w.b];
+  if (why === 'peace' || why === 'stale' || why === 'forced') fx(st, { k: 'peace', a: w.a, b: w.b, vis: true });
   const pair = B.id === st.player ? 'You and ' + A.tribeName : who(st, A, 1) + ' and ' + who(st, B);
   if (why === 'peace' || why === 'stale') logEvent(st, `🕊 ${pair} made peace${why === 'stale' ? ' after the fighting died down' : ''}.`, 'ally', [w.a, w.b]);
   if (why === 'forced') logEvent(st, `🕊 ${who(st, A, 1)} were beaten back and forced to accept peace with ${who(st, B)}.`, 'ally', [w.a, w.b]);
@@ -1196,7 +1211,9 @@ function doSpy(world, st, a, o) {
   a.pop = Math.max(0, a.pop - cost);
   st.stats.spies = (st.stats.spies || 0) + 1;
   const isPlayer = a.id === st.player;
-  if (rnd(st) < CONFIG.spyCatchChance) {
+  const caught = rnd(st) < CONFIG.spyCatchChance;
+  fx(st, { k: 'spy', a: a.id, b: o.id, caught, vis: isPlayer || (caught && o.id === st.player) || seenBy(st, [a.id]) });
+  if (caught) {
     st.stats.spiesCaught = (st.stats.spiesCaught || 0) + 1;
     ((st.grudges || (st.grudges = {}))[o.id] || (st.grudges[o.id] = {}))[a.id] = st.turn + CONFIG.spyGrudgeTurns;
     // retaliation right: the victim's next turn (the player acts at the start of the next turn; an AI acts later this turn)
@@ -1254,6 +1271,7 @@ function openEmbassy(world, st, a, b) {
   a.pop = Math.max(0, a.pop - c.cost);
   (st.embassies[a.id] || (st.embassies[a.id] = {}))[b.id] = st.turn;
   st.stats.embassies = (st.stats.embassies || 0) + 1;
+  fx(st, { k: 'embassy', a: a.id, b: b.id, vis: seenBy(st, [a.id, b.id]) });
   if (b.id === st.player) { recordKnow(st, a.id, 'contact'); logEvent(st, `${capFirst(a.tribeName)} of ${a.name} opened an embassy with you; they now know your nation.`, 'ally', [a.id, b.id]); }
   else if (a.id === st.player) logEvent(st, `You opened an embassy in ${b.name} (cost ${fmtPop(c.cost)} people).`, 'ally', [a.id, b.id]);
   else logEvent(st, `${capFirst(a.tribeName)} opened an embassy in ${b.name}.`, 'ally', [a.id, b.id], true); // no cost: it would hint at their population
@@ -1315,6 +1333,7 @@ function raid(world, st, a, d, plan) {
   const counts = {}; for (const id of plan) counts[id] = (counts[id] || 0) + 1;
   const txt = Object.keys(counts).map(id => RESOURCE_BY_ID[id].name + (counts[id] > 1 ? ' ×' + counts[id] : '')).join(', ');
   st.stats.raids = (st.stats.raids || 0) + 1;
+  fx(st, { k: 'raid', a: a.id, d: d.id, loot: plan.slice(0, 6), vis: seenBy(st, [a.id, d.id]) });
   logEvent(st, `${who(st, a, 1)} raided ${who(st, d)}${txt ? ' and carried off ' + txt : ' but found nothing to take'}.`, 'war', [a.id, d.id], true);
   if (a.id === st.player) recordKnow(st, d.id, 'full'); else if (d.id === st.player) recordKnow(st, a.id, 'full');
   recordKnowWarsChange(st, a.id, d.id);
@@ -1322,6 +1341,7 @@ function raid(world, st, a, d, plan) {
 function conquer(world, st, a, d) {
   a.pop = Math.round(a.pop * (1 - CONFIG.conquestCost));
   st.stats.conquests++;
+  fx(st, { k: 'conquer', a: a.id, d: d.id, tids: [...d.territories], vis: true });
   const cost = Math.round(CONFIG.conquestCost * 100);
   logEvent(st, a.id === st.player ? `You took the land of ${d.name} (cost ${cost}% of your people); ${d.tribeName} join your nation.`
     : d.id === st.player ? `${capFirst(a.tribeName)} took your land; your people join ${a.name}.`
@@ -1343,6 +1363,7 @@ function doAttack(world, st, a, tgt, fromPlayer) {
     const ruin = st.ruins[tgt.id] || { resources: {} }, got = Object.keys(ruin.resources);
     st.owner[tgt.id] = a.id; a.territories.push(tgt.id); addResources(a.resources, ruin.resources); delete st.ruins[tgt.id];
     st.stats.claims++;
+    fx(st, { k: 'claim', a: a.id, tid: tgt.id, vis: true });
     logEvent(st, `${who(st, a, 1)} claimed the ruins of ${world.territories[tgt.id].name}.`, 'war', [a.id]);
     if (got.length) logEvent(st, `In the ruins of ${world.territories[tgt.id].name}, ${who(st, a)} found ${resList(got)}.`, 'war', [a.id], true);
     return;
@@ -1379,12 +1400,14 @@ function doAttack(world, st, a, tgt, fromPlayer) {
   if (sa > sd) {
     a.pop = Math.round(a.pop * (1 - B.winnerLoss)); d.pop = Math.round(d.pop * (1 - B.loserLoss)); track();
     const sc = war && (a.id === st.player || d.id === st.player || hasEmbassy(st, st.player, a.id) || hasEmbassy(st, st.player, d.id)) ? ` War score ${score > 0 ? '+' : ''}${score} for ${who(st, a)}.` : '';
+    fx(st, { k: 'battle', a: a.id, d: d.id, win: true, vis: true });
     logEvent(st, `${who(st, a, 1)} defeated ${who(st, d)} in battle.${reveal}${sc}`, 'war', [a.id, d.id]);
     if (a.id === st.player && fromPlayer) st.conquestChoice = { attacker: a.id, defender: d.id, raid: raidPlan(a, d), score, mayConquer };
     else if (mayConquer && aiWantsLand(world, st, a, d)) conquer(world, st, a, d);
     else raid(world, st, a, d);
   } else {
     a.pop = Math.round(a.pop * (1 - B.loserLoss)); d.pop = Math.round(d.pop * (1 - B.winnerLoss)); track();
+    fx(st, { k: 'battle', a: a.id, d: d.id, win: false, vis: true });
     logEvent(st, `${who(st, d, 1)} repelled an attack by ${who(st, a)}.${reveal}`, 'war', [a.id, d.id]);
   }
   if (a.id === st.player && d.alive) recordKnow(st, d.id, 'full');
@@ -1407,6 +1430,7 @@ function doTrade(world, st, a, b, give, get) {
   b.resources[get]--; if (!b.resources[get]) delete b.resources[get];
   a.resources[get] = qtyOf(a, get) + 1; b.resources[give] = qtyOf(b, give) + 1;
   st.stats.trades++;
+  fx(st, { k: 'trade', a: a.id, b: b.id, vis: seenBy(st, [a.id, b.id]) });
   logEvent(st, `${who(st, a, 1)} traded ${RESOURCE_BY_ID[give].name} to ${who(st, b)} for ${RESOURCE_BY_ID[get].name}.`, 'trade', [a.id, b.id], true);
   if (a.id === st.player) recordKnow(st, b.id, 'res', { id: get }); else if (b.id === st.player) recordKnow(st, a.id, 'res', { id: give });
 }
@@ -1460,6 +1484,7 @@ function mergeNations(world, st, a, b) {
     const dup = activeWars(st).filter(x => x !== w && ((x.a === id && x.b === other) || (x.b === id && x.a === other)));
     for (const x of dup) endWar(st, x, 'merged');
   }
+  fx(st, { k: 'merge', a: a.id, b: b.id, id, tids: [...a.territories, ...b.territories], vis: true });
   const mineOld = st.player === a.id ? a : st.player === b.id ? b : null;
   if (mineOld) st.player = id;
   logEvent(st, mineOld ? `You and ${(mineOld === a ? b : a).tribeName} united as ${n.name} (${n.tribeName}).` : `${capFirst(a.tribeName)} and ${b.tribeName} united as ${n.name} (${n.tribeName}).`, 'ally', [id, a.id, b.id]);
@@ -1486,7 +1511,7 @@ function validTargets(world, st, nid, type) {
 }
 function offerPeace(world, st, a, b) {
   const w = warBetween(st, a.id, b.id); if (!w) return;
-  if (b.id === st.player) { st.pending.push({ type: 'peace', from: a.id }); return; }
+  if (b.id === st.player) { fx(st, { k: 'peaceoffer', a: a.id, b: b.id, vis: true }); st.pending.push({ type: 'peace', from: a.id }); return; }
   const forced = w.b === a.id && scoreFor(w, a.id) >= CONFIG.forcedPeaceScore; // a winning defender imposes peace
   if (forced) endWar(st, w, 'forced');
   else if (acceptsPeace(st, w, b)) endWar(st, w, 'peace');
@@ -1498,6 +1523,7 @@ function applyAction(world, st, nid, act, fromPlayer) {
   if (n.isolated && act.type !== 'isolate' && !(act.type === 'attack' && act.target && act.target.kind === 'nation' && canRetaliate(st, nid, act.target.id))) return;
   if (act.type === 'isolate') {
     n.isolated = !n.isolated; n.revealed = !n.isolated;
+    fx(st, { k: 'isolate', n: nid, on: n.isolated, vis: true });
     if (n.isolated) for (const a in st.embassies) closeEmbassy(st, +a, nid, 'isolation');
     logEvent(st, n.isolated ? `${who(st, n, 1)} closed ${theirs(st, n)} borders and withdrew into isolation.` : `${who(st, n, 1)} ended ${theirs(st, n)} isolation.`, 'info', [nid]);
     return;
@@ -1525,14 +1551,14 @@ function applyAction(world, st, nid, act, fromPlayer) {
       return;
     }
     if (act.give === act.get || qtyOf(o, act.get) < 1) return;
-    if (o.id === st.player) { recordKnow(st, nid, 'contact'); recordKnow(st, nid, 'res', { id: act.give }); st.pending.push({ type: 'trade', from: nid, give: act.give, get: act.get }); return; }
+    if (o.id === st.player) { fx(st, { k: 'trade', a: nid, b: o.id, vis: true, offer: true }); recordKnow(st, nid, 'contact'); recordKnow(st, nid, 'res', { id: act.give }); st.pending.push({ type: 'trade', from: nid, give: act.give, get: act.get }); return; }
     if (acceptsTrade(st, o, n, act.give, act.get)) doTrade(world, st, n, o, act.give, act.get);
     return;
   }
   if (act.type === 'ally') {
-    if (o.id === st.player && !fromPlayer) { recordKnow(st, nid, 'contact'); st.pending.push({ type: 'ally', from: nid }); return; }
+    if (o.id === st.player && !fromPlayer) { fx(st, { k: 'ally', a: nid, b: o.id, vis: true, offer: true }); recordKnow(st, nid, 'contact'); st.pending.push({ type: 'ally', from: nid }); return; }
     if (acceptsAlly(world, st, o, n)) mergeNations(world, st, n, o);
-    else logEvent(st, `${who(st, o, 1)} rejected a union with ${who(st, n)}.`, 'ally', [nid, o.id], true);
+    else { fx(st, { k: 'ally', a: nid, b: o.id, vis: seenBy(st, [nid, o.id]) }); logEvent(st, `${who(st, o, 1)} rejected a union with ${who(st, n)}.`, 'ally', [nid, o.id], true); }
   }
 }
 
@@ -1662,8 +1688,17 @@ function endTurn(world, st, playerAction, takeLand) {
   if (st.counterOffer) resolveCounter(world, st, takeLand == null ? rnd(st) < 0.5 : takeLand);
   finishTurn(world, st);
 }
-function finishTurn(world, st) {
+// rec (optional, UI only): an array that receives one playback step per computer tribe, each with its
+// animation cues, the chronicle and proposals it produced, and a snapshot of the game after it acted
+function finishTurn(world, st, rec) {
   const acted = new Set();
+  const snap = () => { const f = st._fx; delete st._fx; const c = JSON.parse(JSON.stringify(st)); st._fx = f; return c; };
+  const step = (extra, body) => {
+    st._fx = []; const l0 = st.log.length, p0 = st.pending.length;
+    body();
+    const fxs = st._fx; delete st._fx;
+    rec.push({ ...extra, fx: fxs, logs: st.log.length - l0, pend: st.pending.length - p0, snap: snap() });
+  };
   if (st.player != null) acted.add(st.player);
   for (const n of Object.values(st.nations)) if (n.mergedInto != null && n.mergedInto >= 0 && st.player === n.mergedInto) acted.add(n.mergedInto);
   const order = aliveNations(st).map(n => n.id).filter(id => !acted.has(id));
@@ -1672,21 +1707,29 @@ function finishTurn(world, st) {
     const n = st.nations[id]; if (!n || !n.alive || acted.has(id)) continue;
     const left = CONFIG.ai.maxPlayerProposalsPerTurn - st.pending.length;
     const before = st.nextId;
-    applyAction(world, st, id, aiChoose(world, st, n, left), false);
+    if (rec) step({ actor: id, hidden: isFogged(st, n) }, () => applyAction(world, st, id, aiChoose(world, st, n, left), false));
+    else applyAction(world, st, id, aiChoose(world, st, n, left), false);
     acted.add(id); for (let k = before; k < st.nextId; k++) acted.add(k); // a merged nation has used its action
   }
-  for (const n of aliveNations(st)) {
-    let r = growthRate(n);
-    if (r > 0) r *= Math.max(0, 1 - n.pop / capacityOf(st, n));
-    n.pop = Math.max(0, Math.round(n.pop * (1 + r)));
-    collapseIfNeeded(world, st, n);
-  }
-  payWarUpkeep(world, st);
-  warUpkeep(st);
-  const me = st.player != null ? st.nations[st.player] : null;
-  st.history.push({ t: st.turn, pop: me && me.alive ? me.pop : 0, nations: aliveNations(st).length });
-  if (st.history.length > 500) st.history.shift();
-  st.turn++;
+  const seasons = () => {
+    for (const n of aliveNations(st)) {
+      let r = growthRate(n);
+      if (r > 0) r *= Math.max(0, 1 - n.pop / capacityOf(st, n));
+      n.pop = Math.max(0, Math.round(n.pop * (1 + r)));
+      collapseIfNeeded(world, st, n);
+    }
+    payWarUpkeep(world, st);
+    warUpkeep(st);
+    const me = st.player != null ? st.nations[st.player] : null;
+    st.history.push({ t: st.turn, pop: me && me.alive ? me.pop : 0, nations: aliveNations(st).length });
+    if (st.history.length > 500) st.history.shift();
+    st.turn++;
+  };
+  if (!rec) return seasons();
+  const me0 = st.player != null && st.nations[st.player] && st.nations[st.player].alive ? st.nations[st.player].pop : null;
+  step({ final: true, turn: st.turn }, seasons);
+  const me1 = st.player != null && st.nations[st.player] ? st.nations[st.player] : null;
+  rec[rec.length - 1].myPop = me0 && me1 && me1.alive ? (me1.pop - me0) / me0 : null;
 }
 
 // A proposal from an AI to the player, answered after the turn.
@@ -1723,7 +1766,8 @@ const hex2rgb = h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16));
 const SAVE_KEY = 'pp.save.v1';
 const CROWN = '<svg class="crown" viewBox="0 0 20 14" aria-hidden="true"><path d="M1 12 L2 3 L6.5 7 L10 1 L13.5 7 L18 3 L19 12 Z" fill="#e8b93a" stroke="#5a3d05" stroke-width="1.2" stroke-linejoin="round"/></svg>';
 
-const G = () => S.game;
+// during turn playback the map and panels show S.view, a snapshot of the game partway through the turn
+const G = () => S.view || S.game;
 const ownerOf = tid => G() ? G().owner[tid] : tid;
 const nationAt = tid => { const o = ownerOf(tid); return o >= 0 ? G().nations[o] : null; };
 const terrColor = tid => { const n = nationAt(tid); return n ? n.color : RUIN_COLOR; };
@@ -1741,14 +1785,15 @@ function layout() {
   cv.style.width = S.cw + 'px'; cv.style.height = S.ch + 'px';
   cv.width = Math.round(S.cw * S.dpr); cv.height = Math.round(S.ch * S.dpr);
   S.scale = cv.width / w.width;
-  S.baseSig = '';
-  refreshMap();
+  S.baseSig = ''; S.bc = null;
+  const fc = $('fx'); fc.width = cv.width; fc.height = cv.height; fc.style.width = S.cw + 'px'; fc.style.height = S.ch + 'px';
+  refreshMap(); placeOverlay();
 }
 // redraw base only when ownership or colours changed
 function refreshMap() {
   if (!S.world || !cv.width) return;
   const sig = S.world.territories.map(t => ownerOf(t.id) + terrColor(t.id)).join('|') + cv.width;
-  if (sig !== S.baseSig) { S.baseSig = sig; S.hl.clear(); renderBase(); }
+  if (sig !== S.baseSig) { S.baseSig = sig; S.hl.clear(); if (S.bc && S.bc.w === cv.width && S.base) recolourBase(); else renderBase(); }
   placeLabels(); draw();
 }
 
@@ -1770,6 +1815,8 @@ function renderBase() {
   }
   const img = ctx.createImageData(PW, PH), D = img.data;
   const pix = new Int8Array(PW * PH);
+  // colour-independent per-pixel terms, so a change of ownership can be recoloured quickly (recolourBase)
+  const bm = new Uint16Array(PW * PH), bg = new Int8Array(PW * PH), bS = new Uint8Array(PW * PH), bD = new Uint8Array(PW * PH), bc = new Uint8Array(PW * PH), b2 = new Int8Array(PW * PH);
   const shallow = [126, 178, 189], deep = [24, 62, 92], coast = [44, 52, 50];
   const lw = Math.max(1, S.dpr * 0.9), bw = Math.max(0.8, S.dpr * 0.75);
   const ids = [0, 0, 0, 0], ws = [0, 0, 0, 0];
@@ -1822,26 +1869,49 @@ function renderBase() {
         const dl = f / gm * sc;
         const tint = Math.max(0, 1 - dl / (5 * S.dpr)) * 0.12;
         r *= 1 - tint; gg *= 1 - tint; b *= 1 - tint;
+        bm[pi] = Math.round((1 + shade) * (1 - tint) * 32768); bg[pi] = Math.round(grain * (1 - tint) * 100); b2[pi] = -1;
         if (n > 1) {
           const marg = (ws[bi] - s2) / tot * sc * 0.5;
           if (marg < bw * 1.6) {
             const same = i2 >= 0 && own[ids[i2]] === own[id] && own[id] >= 0;
-            const a = Math.min(1, Math.max(0, 1 - (marg - bw * 0.4) / (bw * 1.2))) * (same ? 0.22 : 0.75);
+            const a0 = Math.min(1, Math.max(0, 1 - (marg - bw * 0.4) / (bw * 1.2)));
+            const a = a0 * (same ? 0.22 : 0.75);
+            bS[pi] = Math.round(a0 * 0.22 * 255); bD[pi] = Math.round(a0 * 0.75 * 255); b2[pi] = i2 >= 0 ? ids[i2] : -2;
             r += (58 - r) * a; gg += (50 - gg) * a; b += (44 - b) * a;
           }
         }
-        if (dl < lw * 1.2) { const a = (1 - dl / (lw * 1.2)) * 0.95; r += (coast[0] - r) * a; gg += (coast[1] - gg) * a; b += (coast[2] - b) * a; }
+        if (dl < lw * 1.2) { const a = (1 - dl / (lw * 1.2)) * 0.95; bc[pi] = Math.round(a * 255); r += (coast[0] - r) * a; gg += (coast[1] - gg) * a; b += (coast[2] - b) * a; }
       }
       D[o] = r; D[o + 1] = gg; D[o + 2] = b; D[o + 3] = 255;
     }
   }
   const off = document.createElement('canvas'); off.width = PW; off.height = PH;
-  const oc = off.getContext('2d'); oc.putImageData(img, 0, 0);
+  S.base = off; S.pix = pix;
+  S.bc = { img, m: bm, g: bg, aS: bS, aD: bD, c: bc, id2: b2, w: PW };
+  finishBase();
+}
+function finishBase() {
+  const off = S.base, PW = off.width, PH = off.height, oc = off.getContext('2d');
+  oc.putImageData(S.bc.img, 0, 0);
   // soft vignette for depth
   const vg = oc.createRadialGradient(PW / 2, PH / 2, Math.min(PW, PH) * 0.35, PW / 2, PH / 2, Math.max(PW, PH) * 0.7);
   vg.addColorStop(0, 'rgba(0,20,30,0)'); vg.addColorStop(1, 'rgba(0,20,30,0.28)');
   oc.fillStyle = vg; oc.fillRect(0, 0, PW, PH);
-  S.base = off; S.pix = pix;
+}
+// ownership or colours changed: recolour land pixels from the cached terms (much faster than renderBase)
+function recolourBase() {
+  const B = S.bc, D = B.img.data, pix = S.pix, N = pix.length;
+  const cols = S.world.territories.map(t => hex2rgb(terrColor(t.id))), own = S.world.territories.map(t => ownerOf(t.id));
+  for (let i = 0; i < N; i++) {
+    const id = pix[i]; if (id < 0) continue;
+    const col = cols[id], m = B.m[i] / 32768, g = B.g[i] / 100, o = i * 4;
+    let r = col[0] * m + g * 7, gg = col[1] * m + g * 7, b = col[2] * m + g * 6;
+    const j = B.id2[i];
+    if (j !== -1) { const a = (j >= 0 && own[j] === own[id] && own[id] >= 0 ? B.aS[i] : B.aD[i]) / 255; r += (58 - r) * a; gg += (50 - gg) * a; b += (44 - b) * a; }
+    const c = B.c[i]; if (c) { const a = c / 255; r += (44 - r) * a; gg += (52 - gg) * a; b += (50 - b) * a; }
+    D[o] = r; D[o + 1] = gg; D[o + 2] = b;
+  }
+  finishBase();
 }
 
 
@@ -1863,8 +1933,10 @@ function highlightSet(tids, mode) {
     tgt: { r: 1.6, fill: [255, 255, 255, 38], line: [255, 255, 255, 230] },
     chosen: { r: 2.8, fill: [255, 180, 162, 70], line: [255, 140, 110, 255] },
     fog: { r: 0, fill: [0, 0, 0, 0], line: [0, 0, 0, 0], hatch: [120, 124, 128, 175], under: [190, 192, 194, 120] },
-    fail: { r: 0, fill: [0, 0, 0, 0], line: [0, 0, 0, 0], hatch: [176, 44, 34, 120] }
-  }[mode];
+    fail: { r: 0, fill: [0, 0, 0, 0], line: [0, 0, 0, 0], hatch: [176, 44, 34, 120] },
+    glow: { r: 3.2, fill: [255, 246, 214, 52], line: [255, 238, 190, 255] },
+    dim: { r: 0, fill: [8, 16, 18, 120], line: [0, 0, 0, 0] }
+  }[mode] || (mode.startsWith('paint') ? { r: 0, fill: [...hex2rgb(mode.slice(5)), 255], line: [0, 0, 0, 0] } : null);
   const R = Math.max(1, Math.round(M.r * S.dpr)), P = Math.round(7 * S.dpr), lw = 1.6 * S.dpr;
   const at = (X, Y) => X >= 0 && Y >= 0 && X < PW && Y < PH && pix[Y * PW + X] >= 0 && inSet[pix[Y * PW + X]];
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -2139,7 +2211,7 @@ function quickActions(n) {
   const g = G(), me = playerNation(); if (!me || !me.alive || g.playerFallen || n.id === me.id) return '';
   const key = 'n:' + n.id;
   const btns = ['trade', 'war', 'attack', 'peace', 'embassy', 'spy', 'ally'].map(type => {
-    const ok = (!me.isolated || (type === 'attack' && canRetaliate(g, me.id, n.id))) && validTargets(S.world, g, me.id, type).some(t => t.key === key);
+    const ok = !S.play && (!me.isolated || (type === 'attack' && canRetaliate(g, me.id, n.id))) && validTargets(S.world, g, me.id, type).some(t => t.key === key);
     let why = '';
     if (!ok) why = me.isolated ? 'you are isolated' : n.isolated && type !== 'attack' ? 'they are isolated'
       : type === 'attack' && !warBetween(g, me.id, n.id) ? 'declare war first' : type === 'peace' ? 'not at war' : type === 'war' && warBetween(g, me.id, n.id) ? 'already at war'
@@ -2181,6 +2253,10 @@ function renderActions() {
   if (fallen) { el.innerHTML = `<button class="pri wide" id="end" type="button">Watch turn ${g.turn}</button>`; $('end').onclick = () => playTurn({ type: 'pass' }); return; }
   const c = S.choice || { type: null };
   const acts = ['trade', 'war', 'attack', 'embassy', 'spy', 'ally', 'peace', 'isolate', 'pass'];
+  if (S.play) { // the other tribes are acting: everything waits until playback ends
+    el.innerHTML = `<h3>Turn ${S.game.turn - 1} · the other tribes are acting</h3><div class="acts">${acts.map(k => `<button type="button" data-act="${k}" disabled>${ACT_NAMES[k]}</button>`).join('')}</div><button class="pri wide" id="end" type="button" disabled>Wait for the other tribes…</button>`;
+    return;
+  }
   const currentTargetsFor = k => validTargets(S.world, g, me.id, k).filter(t => !me.isolated || (k === 'attack' && t.kind === 'nation' && canRetaliate(g, me.id, t.id)));
   const count = k => TARGETED.includes(k) ? currentTargetsFor(k).length : 1;
   let detail = '';
@@ -2312,7 +2388,11 @@ function playTurn(action) {
   if (S.busy) return; S.busy = true;
   const g = G();
   beginTurn(S.world, g, action);
-  const finish = () => { finishTurn(S.world, g); S.choice = null; save(); refreshMap(); renderAll(); S.busy = false; showProposals(); };
+  const finish = () => {
+    const before = JSON.parse(JSON.stringify(g)), steps = [];
+    finishTurn(S.world, g, steps); S.choice = null; save(); // the turn is resolved and saved before playback starts
+    startPlayback(before, steps);
+  };
   if (g.counterOffer) {
     const c = g.counterOffer, o = g.nations[c.target];
     refreshMap(); renderAll();
@@ -2331,12 +2411,13 @@ function playTurn(action) {
       [['Raid', false], ['Conquer', true, cq.mayConquer ? null : { disabled: true, note: cq.score == null ? 'Not at war' : (() => { const w = warBetween(g, me.id, d.id); return w && w.a !== me.id ? 'Only the side that declared the war can take land' : `Need war score +${CONFIG.conquestWarScore} (now ${cq.score > 0 ? '+' : ''}${cq.score})`; })() }]], take => { resolveConquest(S.world, g, take); finish(); });
   } else finish();
 }
-function showProposals() {
-  const g = G(); const p = g.pending.shift();
-  if (!p) { save(); return; }
+// answer up to `limit` of the AI's pending proposals to the player, then call done
+function showProposals(limit = Infinity, done) {
+  const g = S.game; const p = limit > 0 ? g.pending.shift() : null;
+  if (!p) { save(); if (done) done(); return; }
   const a = g.nations[p.from];
-  if (!a || !a.alive) return showProposals();
-  const next = accept => { resolveProposal(S.world, g, p, accept); save(); refreshMap(); renderAll(); showProposals(); };
+  if (!a || !a.alive) return showProposals(limit - 1, done);
+  const next = accept => { resolveProposal(S.world, g, p, accept); save(); refreshMap(); renderAll(); showProposals(limit - 1, done); };
   const who = `${esc(a.name)}${viewOf(a).tribeName ? ` (${esc(viewOf(a).tribeName)})` : ''}`;
   if (p.type === 'war') return modal(`<h2>⚔ War declared on you</h2><p><b>${who}</b> have declared war on you. They may attack from next turn. You may attack them too, or offer peace.</p>`, [['Understood', true]], next);
   if (p.type === 'caught') return modal(`<h2>You caught a spy</h2><p>You caught a spy sent by <b>${who}</b>! You may attack them this turn without declaring war${playerNation() && playerNation().isolated ? ', and without leaving isolation' : ''}.</p>`, [['Understood', true]], v => { next(v); S.choice = { type: 'attack' }; renderActions(); draw(); });
@@ -2354,8 +2435,227 @@ function modal(html, buttons, cb) {
   const last = [...m.querySelectorAll('.btns button:not([disabled])')].pop(); if (last) last.focus();
 }
 
+/* ---------------------------- turn playback ---------------------------- */
+// After the player's move the whole AI phase is already resolved (finishTurn recorded one step per tribe).
+// Playback shows those steps one at a time: the map and panels show each step's snapshot (S.view) once
+// its action lands, and effects are drawn on the #fx overlay canvas, so the base map is only recoloured
+// when ownership changes.
+const fxc = $('fx'), fctx = fxc.getContext('2d');
+const SPEEDS = [1, 2, 4];
+let speed = (() => { try { const v = +localStorage.getItem('pp.speed'); return SPEEDS.includes(v) ? v : 1; } catch (e) { return 1; } })();
+const LAND_AT = 0.55; // share of a step after which its result is shown on the map
+function placeOverlay() {
+  const fc = $('fx'), cap = $('cap'), pb = $('pbar');
+  fc.style.left = cv.offsetLeft + 'px'; fc.style.top = cv.offsetTop + 'px';
+  cap.style.top = (cv.offsetTop + 8) + 'px';
+  pb.style.left = (cv.offsetLeft + 8) + 'px'; pb.style.top = (cv.offsetTop + S.ch - 56) + 'px';
+}
+function updatePbar() {
+  const P = S.play; if (!P) return;
+  $('pb-play').textContent = P.paused ? '▶ Play' : '❚❚ Pause'; $('pb-play').setAttribute('aria-label', P.paused ? 'Play' : 'Pause');
+  $('pb-speed').textContent = speed + '×';
+}
+$('pb-play').addEventListener('click', () => { const P = S.play; if (!P) return; P.paused = !P.paused; updatePbar(); });
+$('pb-speed').addEventListener('click', () => { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; try { localStorage.setItem('pp.speed', speed); } catch (e) { /* unsaved */ } updatePbar(); });
+$('pb-skip').addEventListener('click', () => skipPlayback());
+
+function startPlayback(before, steps) {
+  S.view = before;
+  S.play = { steps, i: -1, t: 0, paused: false, waiting: false, landed: false, last: performance.now(), pos: null };
+  document.body.classList.add('playing');
+  $('pbar').hidden = false; updatePbar(); placeOverlay();
+  refreshMap(); renderAll();
+  nextStep();
+  requestAnimationFrame(tick);
+}
+const stepDur = st => CONFIG.aiTurnAnimMs * (st.final ? 0.5 : 1);
+function nextStep() {
+  const P = S.play;
+  P.i++; P.t = 0; P.landed = false;
+  while (P.i < P.steps.length && skipStep(P.steps[P.i])) { landStep(P.steps[P.i], true); P.i++; }
+  if (P.i >= P.steps.length) return endPlayback();
+  prepareStep(P.steps[P.i]);
+}
+// a step whose actor is gone when its turn comes (merged away mid-turn) is not shown
+const skipStep = st => !st.final && !st.pend && !(S.view.nations[st.actor] && S.view.nations[st.actor].alive);
+function landStep(st, quiet) {
+  const P = S.play; if (P.landed && !quiet) return;
+  P.landed = true;
+  S.view = st.snap; refreshMap(); renderAll();
+  if (st.pend > 0) { P.waiting = true; showProposals(st.pend, () => { P.waiting = false; P.last = performance.now(); }); }
+}
+function endPlayback() {
+  const P = S.play; if (!P) return;
+  S.play = null; S.view = null;
+  document.body.classList.remove('playing');
+  $('pbar').hidden = true; $('cap').hidden = true;
+  fctx.setTransform(1, 0, 0, 1, 0, 0); fctx.clearRect(0, 0, fxc.width, fxc.height);
+  refreshMap(); renderAll();
+  showProposals(Infinity, () => { S.busy = false; renderActions(); }); // anything still unanswered
+}
+function skipPlayback() {
+  const P = S.play; if (!P || P.waiting) return;
+  // the turn is already resolved: jump to its end; unanswered proposals follow as popups
+  endPlayback();
+}
+// positions and names are read from the state shown before the step lands
+function prepareStep(st) {
+  const P = S.play, v = S.view, w = S.world, k = S.scale;
+  const ctr = id => { const n = v.nations[id]; if (!n || !n.territories.length) return null;
+    const t = w.territories[n.territories.reduce((b, x) => w.territories[x].areaCells > w.territories[b].areaCells ? x : b, n.territories[0])];
+    return { x: t.labelPoint.x * k, y: t.labelPoint.y * k }; };
+  const tctr = tid => ({ x: w.territories[tid].labelPoint.x * k, y: w.territories[tid].labelPoint.y * k });
+  P.pos = { ctr, tctr };
+  const actor = st.final ? null : v.nations[st.actor];
+  P.actorTids = actor ? [...actor.territories] : [];
+  P.cache = {};
+  for (const e of st.fx) {
+    e.pa = ctr(e.a != null ? e.a : e.n); e.pb = ctr(e.b != null ? e.b : e.d);
+    if (e.k === 'claim') e.pb = tctr(e.tid);
+    if (e.k === 'merge') { const na = st.snap.nations[e.id]; e.color = na ? na.color : '#fff'; e.name = na ? na.name : ''; }
+    if (e.k === 'conquer') { const na = v.nations[e.a]; e.color = na ? na.color : '#fff'; }
+  }
+  const cap = $('cap'); cap.hidden = false; cap.innerHTML = captionFor(st);
+  // build the highlight bitmaps now, not mid-animation
+  if (P.actorTids.length) { highlightSet(P.actorTids, st.hidden ? 'fog' : 'glow'); highlightSet(P.actorTids, 'dim'); }
+  for (const e of st.fx) if ((e.k === 'conquer' || e.k === 'merge') && e.tids.length) highlightSet(e.tids, 'paint' + e.color);
+}
+const visibleFx = st => st.fx.filter(e => e.vis);
+function captionFor(st) {
+  const v = S.view, g = S.game, P = S.play;
+  const ai = P.steps.filter(x => !x.final), idx = ai.indexOf(st) + 1;
+  if (st.final) {
+    const mp = st.myPop;
+    return `<small>Turn ${st.turn} · end of turn</small><b>The seasons turn…</b><span>${mp == null ? 'Populations grow and wars take their toll.' : `Your population ${mp >= 0 ? '+' : ''}${(mp * 100).toFixed(1)}%`}</span>`;
+  }
+  const n = v.nations[st.actor], head = `<small>Turn ${st.snap.turn} · ${idx} of ${ai.length}</small>`;
+  const nm = id => id === g.player || id === v.player ? 'you' : (v.nations[id] || st.snap.nations[id] || { tribeName: '?' }).tribeName;
+  const vis = visibleFx(st);
+  if (st.hidden) {
+    const strike = vis.find(e => e.k === 'battle');
+    return `${head}<b>A hidden nation stirs…</b><span>${strike ? `They strike from isolation at ${esc(nm(strike.d))}.` : 'Nothing can be seen of them.'}</span>`;
+  }
+  const title = `<b>${esc(capFirst(n.tribeName))}</b>`;
+  if (!st.fx.length) return `${head}${title}<span>rest this turn.</span>`;
+  if (!vis.length) return `${head}${title}<span>act in secret…</span>`;
+  const e = vis[0], won = vis.find(x => x.k === 'conquer'), raid = vis.find(x => x.k === 'raid'), merge = vis.find(x => x.k === 'merge');
+  const T = {
+    war: () => `declare war on ${esc(nm(e.b))}.`,
+    battle: () => `attack ${esc(nm(e.d))}: ${e.win ? 'victory' : 'defeat'}${won ? ' — they take the land' : raid && e.win ? ' and raid them' : ''}.`,
+    peace: () => `make peace with ${esc(nm(e.b === st.actor ? e.a : e.b))}.`,
+    peaceoffer: () => `offer you peace.`,
+    isolate: () => e.on ? 'close their borders and vanish into isolation.' : 'end their isolation.',
+    merge: () => `unite with ${esc(nm(e.a === st.actor ? e.b : e.a))} as ${esc(e.name)}.`,
+    embassy: () => `open an embassy in ${esc(nm(e.b))}.`,
+    trade: () => e.offer ? 'offer you a trade.' : `trade with ${esc(nm(e.b))}.`,
+    spy: () => e.caught && e.b === g.player ? 'send a spy to you, and you catch it!' : `send a spy to ${esc(nm(e.b))}.`,
+    ally: () => e.offer ? 'propose a union with you.' : `seek a union with ${esc(nm(e.b))}, refused.`,
+    claim: () => `claim the ruins of ${esc(S.world.territories[e.tid].name)}.`,
+    raid: () => `raid ${esc(nm(e.d))}.`, conquer: () => `take the land of ${esc(nm(e.d))}.`
+  };
+  return `${head}${title}<span>${(merge ? T.merge : T[e.k] || (() => 'act.'))()}</span>`;
+}
+
+function tick(now) {
+  const P = S.play; if (!P) return;
+  const dt = Math.min(100, now - P.last); P.last = now;
+  if (!P.paused && !P.waiting && $('modal').hidden) P.t += dt * speed;
+  const st = P.steps[P.i], D = stepDur(st), p = Math.min(1, P.t / D);
+  if (p >= LAND_AT && !P.landed) landStep(st);
+  drawFx(st, p);
+  if (P.t >= D && !P.waiting) { nextStep(); if (!S.play) return; }
+  requestAnimationFrame(tick);
+}
+
+const ease = x => x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x);
+const seg = (p, a, b) => ease((p - a) / (b - a));
+const ICON = { embassy: '🏛', trade: '⇄', spy: '👁', ally: '🤝', peace: '🕊', peaceoffer: '🕊', war: '⚔' };
+function drawFx(st, p) {
+  const c = fctx, P = S.play, d = S.dpr;
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, fxc.width, fxc.height);
+  const blitA = (h, a) => { if (!h || a <= 0) return; c.globalAlpha = Math.min(1, a); c.drawImage(h.c, h.x, h.y); c.globalAlpha = 1; };
+  const pulse = 0.55 + 0.45 * Math.sin(p * Math.PI * 6);
+  const fadeOut = 1 - seg(p, 0.85, 1);
+  if (st.final) {
+    c.fillStyle = `rgba(255,236,190,${0.10 * Math.sin(p * Math.PI)})`; c.fillRect(0, 0, fxc.width, fxc.height);
+    return;
+  }
+  const vis = visibleFx(st);
+  // the acting nation: a glowing pulse (mist for a hidden nation, dimmed when resting)
+  if (P.actorTids.length) {
+    if (st.hidden) blitA(highlightSet(P.actorTids, 'fog'), (0.4 + 0.5 * pulse) * fadeOut);
+    else if (!st.fx.length) { blitA(highlightSet(P.actorTids, 'dim'), 0.8 * Math.sin(p * Math.PI)); const q0 = P.pos.ctr(st.actor); if (q0) textAt(c, { x: q0.x, y: q0.y + 22 * d }, 'rests', '#d8e0e0', 14 * d, Math.sin(p * Math.PI)); }
+    else blitA(highlightSet(P.actorTids, 'glow'), (0.35 + 0.65 * pulse) * fadeOut);
+  }
+  for (const e of vis) {
+    const A = e.pa, B = e.pb, mid = A && B ? { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 - 18 * d } : A;
+    if (e.k === 'war') { arc(c, A, B, '#e0473a', 3 * d, seg(p, 0.05, 0.4), []); ring(c, B, '#e0473a', p, 0.3, 0.7, 40 * d); iconAt(c, mid, '⚔', 26 * d, seg(p, 0.25, 0.4) * fadeOut); }
+    else if (e.k === 'battle') {
+      arrow(c, A, B, e.win ? '#ffd36b' : '#ff8a7a', 4 * d, seg(p, 0.05, 0.4), fadeOut);
+      if (p > 0.38 && p < 0.6) { const q = seg(p, 0.38, 0.6); c.fillStyle = `rgba(255,240,200,${0.8 * (1 - q)})`; c.beginPath(); c.arc(B.x, B.y, (10 + 50 * q) * d, 0, 7); c.fill(); }
+      textAt(c, { x: B.x, y: B.y - 26 * d }, e.win ? 'Victory' : 'Defeat', e.win ? '#ffd36b' : '#ff9c8f', 22 * d, seg(p, 0.5, 0.6) * fadeOut, true);
+    } else if (e.k === 'raid') {
+      const n = Math.max(3, Math.min(6, e.loot.length));
+      for (let i = 0; i < n; i++) { const q = seg(p, 0.58 + i * 0.03, 0.85 + i * 0.02); if (q <= 0 || q >= 1) continue;
+        const x = B.x + (A.x - B.x) * q, y = B.y + (A.y - B.y) * q - Math.sin(q * Math.PI) * 30 * d + (i - n / 2) * 4 * d;
+        const id = e.vis && e.loot[i] ? e.loot[i] : null; token(c, x, y, id, d); }
+    } else if (e.k === 'conquer' || e.k === 'merge') {
+      if (e.k === 'merge') blitA(highlightSet(e.tids, 'glow'), seg(p, 0, 0.15) * (1 - seg(p, 0.35, 0.5)) * pulse);
+      blitA(highlightSet(e.tids, 'paint' + e.color), seg(p, 0.3, 0.55) * (1 - seg(p, 0.6, 0.8)));
+      if (e.k === 'merge') textAt(c, P.pos.ctr(e.a) || A, e.name, '#fff3d6', 22 * d, seg(p, 0.55, 0.7) * fadeOut, true);
+    } else if (e.k === 'isolate') {
+      blitA(highlightSet(P.actorTids, 'fog'), e.on ? seg(p, 0.1, 0.6) : 1 - seg(p, 0.1, 0.6));
+    } else if (e.k === 'peace' || e.k === 'peaceoffer') {
+      arc(c, A, B, '#ffffff', 2 * d, seg(p, 0.05, 0.4), [6 * d, 6 * d], fadeOut);
+      ring(c, mid, '#ffffff', p, 0.3, 0.8, 34 * d); iconAt(c, mid, '🕊', 28 * d, seg(p, 0.25, 0.4) * fadeOut);
+    } else if (e.k === 'claim') { ring(c, B, '#ffd36b', p, 0.2, 0.7, 30 * d); }
+    else if (ICON[e.k] && A && B) {
+      arc(c, A, B, e.k === 'spy' ? '#b9a6ff' : e.k === 'trade' ? '#8fd19e' : '#9db7f0', 2 * d, seg(p, 0.05, 0.4), [5 * d, 5 * d], fadeOut);
+      iconAt(c, mid, ICON[e.k], 24 * d, seg(p, 0.3, 0.45) * fadeOut);
+    }
+  }
+}
+function arc(c, A, B, col, lw, q, dash, alpha = 1) {
+  if (!A || !B || q <= 0) return;
+  const mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2 - Math.hypot(B.x - A.x, B.y - A.y) * 0.25;
+  c.save(); c.globalAlpha = alpha; c.strokeStyle = col; c.lineWidth = lw; c.setLineDash(dash || []); c.lineCap = 'round';
+  c.shadowColor = col; c.shadowBlur = 8; c.beginPath(); c.moveTo(A.x, A.y);
+  const N = 24; for (let i = 1; i <= Math.ceil(N * q); i++) { const t = Math.min(q, i / N); c.lineTo((1 - t) * (1 - t) * A.x + 2 * (1 - t) * t * mx + t * t * B.x, (1 - t) * (1 - t) * A.y + 2 * (1 - t) * t * my + t * t * B.y); }
+  c.stroke(); c.restore();
+}
+function arrow(c, A, B, col, lw, q, alpha) {
+  if (!A || !B || q <= 0) return;
+  const x = A.x + (B.x - A.x) * q, y = A.y + (B.y - A.y) * q, an = Math.atan2(B.y - A.y, B.x - A.x), h = lw * 3.5;
+  c.save(); c.globalAlpha = alpha; c.strokeStyle = col; c.fillStyle = col; c.lineWidth = lw; c.lineCap = 'round'; c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = 6;
+  c.beginPath(); c.moveTo(A.x, A.y); c.lineTo(x - Math.cos(an) * h * 0.6, y - Math.sin(an) * h * 0.6); c.stroke();
+  c.beginPath(); c.moveTo(x, y); c.lineTo(x - Math.cos(an - 0.45) * h, y - Math.sin(an - 0.45) * h); c.lineTo(x - Math.cos(an + 0.45) * h, y - Math.sin(an + 0.45) * h); c.closePath(); c.fill();
+  c.restore();
+}
+function ring(c, P0, col, p, a, b, R) {
+  if (!P0) return; const q = seg(p, a, b); if (q <= 0 || q >= 1) return;
+  c.save(); c.strokeStyle = col; c.globalAlpha = 1 - q; c.lineWidth = 3 * S.dpr; c.beginPath(); c.arc(P0.x, P0.y, R * (0.3 + q), 0, 7); c.stroke(); c.restore();
+}
+function iconAt(c, P0, ch, size, alpha) {
+  if (!P0 || alpha <= 0) return;
+  c.save(); c.globalAlpha = alpha; c.font = `${size}px ${SANS}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillStyle = 'rgba(10,24,27,.75)'; c.beginPath(); c.arc(P0.x, P0.y, size * 0.75, 0, 7); c.fill();
+  c.fillStyle = '#fff'; c.fillText(ch, P0.x, P0.y + size * 0.05); c.restore();
+}
+function textAt(c, P0, txt, col, size, alpha, serif) {
+  if (!P0 || alpha <= 0) return;
+  c.save(); c.globalAlpha = alpha; c.font = `600 ${size}px ${serif ? SERIF : SANS}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.lineWidth = size * 0.22; c.strokeStyle = 'rgba(10,20,22,.85)'; c.strokeText(txt, P0.x, P0.y); c.fillStyle = col; c.fillText(txt, P0.x, P0.y); c.restore();
+}
+function token(c, x, y, id, d) {
+  const R = id ? RESOURCE_BY_ID[id] : null;
+  c.save(); c.fillStyle = R ? CAT_COL[R.category] : '#9aa3a6'; c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 1.2 * d;
+  const w = 20 * d, h = 14 * d; c.beginPath(); c.roundRect ? c.roundRect(x - w / 2, y - h / 2, w, h, 3 * d) : c.rect(x - w / 2, y - h / 2, w, h); c.fill(); c.stroke();
+  if (R) { c.fillStyle = '#fff'; c.font = `600 ${9 * d}px ${SANS}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(R.code, x, y + 0.5 * d); }
+  c.restore();
+}
+
 /* ---------------------------- persistence ---------------------------- */
-function save() { try { const g = G(); if (!g) return; localStorage.setItem(SAVE_KEY, JSON.stringify(g)); } catch (e) { /* storage unavailable: play continues unsaved */ } }
+function save() { try { const g = S.game; if (!g) return; localStorage.setItem(SAVE_KEY, JSON.stringify(g)); } catch (e) { /* storage unavailable: play continues unsaved */ } }
 function readSave() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (!s || s.v !== 1 || !s.nations) return null;
@@ -2421,6 +2721,7 @@ cv.addEventListener('mousemove', ev => {
 });
 cv.addEventListener('mouseleave', () => { tip.style.display = 'none'; S.hover = -1; draw(); renderInfo(); });
 cv.addEventListener('click', ev => {
+  if (S.play) return; // no choices while the other tribes' turns play
   const tid = pickAt(ev); if (tid < 0) { S.inspect = null; renderMe(); renderInfo(); draw(); return; }
   const o = ownerOf(tid), key = o >= 0 ? 'n:' + o : 'r:' + tid;
   const tg = currentTargets().find(x => x.key === key);
@@ -2445,6 +2746,7 @@ ro.observe(wrap);
 /* ---------------------------- boot + test hooks ---------------------------- */
 window.PowerAndPolitics = { generateWorld, RESOURCES, TALENTS, CONFIG, assignEconomy, newGame, endTurn, beginTurn, finishTurn, resolveConquest, resolveCounter, applyAction, validTargets, resolveProposal, needsOf, embassyCost, spyCost, viewOf, hasEmbassy, warBetween, activeWars };
 window.__mapState = S;
+window.__startPlayback = startPlayback; // test hook
 window.__pp = {
   get state() { return S.game; }, get world() { return S.world; },
   showProposals() { renderAll(); refreshMap(); showProposals(); },
