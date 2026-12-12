@@ -10,26 +10,32 @@
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
-header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 24px;padding:12px max(2vw,16px)}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 24px;padding:12px max(2vw,16px);position:relative;z-index:6;background:var(--bg)}
 h1{font:600 clamp(26px,3vw,36px)/1.05 "Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;margin:0}
 .status{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;margin-top:4px;font-size:14px;color:var(--mute)}
 #turn{font-weight:700;color:var(--ink);background:rgba(255,255,255,.08);padding:2px 9px;border-radius:6px}
 #mystat b{color:var(--ink);margin-right:4px}
 .crown{width:18px;height:13px;vertical-align:-1px;margin-right:4px;flex:none}
 .up{color:#9be0a9}.down{color:#ff9c8f}
+#stockbar{flex-basis:100%;display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;margin-top:-4px;font-size:13px}#stockbar:empty{display:none}
+#stockbar button{min-height:30px;padding:0 8px;font:500 13px/1 system-ui,sans-serif;border-radius:7px;display:inline-flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums}
+#stockbar button .rb{margin:0;vertical-align:0}#stockbar button.low{border-color:#c23b2e;background:rgba(194,59,46,.22);color:#ffd0c8}#stockbar .bk{font-size:11px}
+#stockbar .grp{font-weight:600}
 .ctl{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .ctl label{font-size:14px;color:var(--mute)}
 input,select{font:16px/1.2 system-ui,sans-serif;background:var(--bg2);color:var(--ink);border:1px solid var(--line);border-radius:8px;height:44px;padding:0 10px}
 #seed{width:8.5em;font-family:ui-monospace,Menlo,Consolas,monospace}
 button{font:600 15px/1 system-ui,sans-serif;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg2);color:var(--ink);cursor:pointer}
-button:hover:not(:disabled){border-color:var(--mute)}
-button:disabled{opacity:.4;cursor:not-allowed}
+button:hover:not(:disabled):not([aria-disabled=true]){border-color:var(--mute)}
+button:disabled,button[aria-disabled=true]{opacity:.4;cursor:not-allowed}
+button[aria-disabled=true]{opacity:.5}.acts button[aria-disabled=true]{display:flex;flex-direction:column;justify-content:center;gap:1px;line-height:1.05}
+.acts button small{font-weight:400;font-size:10.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 button.pri{background:var(--acc);color:#2a1410;border-color:var(--acc)}
 button.wide{width:100%;margin-top:12px}
 button:focus-visible,input:focus-visible,select:focus-visible,.row:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:16px;padding:0 max(2vw,16px) 16px;min-height:0}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 370px;grid-template-rows:minmax(0,1fr);gap:16px;padding:0 max(2vw,16px) 16px;min-height:0;position:relative;z-index:0}
 #left{display:flex;flex-direction:column;gap:8px;min-height:0}
-#wrap{position:relative;min-height:0;flex:1;display:flex;align-items:center;justify-content:center}
+#wrap{position:relative;min-height:0;flex:1;display:flex;align-items:flex-start;justify-content:center}
 #map{display:block;border-radius:10px;box-shadow:0 10px 40px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.08);cursor:pointer;touch-action:manipulation}
 #tip{position:absolute;pointer-events:none;background:rgba(14,30,33,.95);border:1px solid var(--line);border-radius:8px;padding:8px 11px;font-size:13px;line-height:1.45;max-width:270px;display:none;z-index:2;box-shadow:0 6px 20px rgba(0,0,0,.4)}
 #tip b{font:600 16px "Palatino Linotype",Palatino,Georgia,serif;display:block}
@@ -58,6 +64,7 @@ ul.wars{list-style:none;margin:0;padding:0;font-size:14px}ul.wars li{padding:5px
 .tterms{display:grid;gap:8px;margin:8px 0}.tterms label{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:14px}.tterms select{min-height:40px;max-width:100%}
 .stp{display:inline-flex;align-items:center;gap:4px}.stp b{min-width:26px;text-align:center}.stp button.sm{min-width:40px;min-height:40px;padding:0;font-size:18px}
 .fair{margin:6px 0 10px}.fbar{position:relative;display:block;height:10px;border-radius:5px;background:linear-gradient(90deg,#b5533c,#c9b458 40%,#5c9c6a 50%,#c9b458 60%,#b5533c);opacity:.85}.fbar i{position:absolute;top:-3px;width:4px;height:16px;margin-left:-2px;background:#fff;border-radius:2px}
+.coal{color:#f0d79a}.allies li{line-height:1.5}
 .mood{letter-spacing:1px;color:#f0d79a}.tres{margin:8px 0}.talks .btns{flex-wrap:wrap}.wterms{display:block;font-size:12.5px;color:#f0d79a;margin-top:2px}.wars button.sm{min-height:36px;margin-top:4px}
 .wbar{position:relative;display:block;height:6px;border-radius:3px;background:rgba(255,255,255,.08);margin:4px 0 2px;overflow:hidden}.wbar::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:1px;background:rgba(255,255,255,.35)}
 .wbar i{position:absolute;top:0;bottom:0;border-radius:3px}.wbar.c60::before{content:"";position:absolute;top:0;bottom:0;left:80%;width:1px;background:#e8b93a}
@@ -170,6 +177,7 @@ body.playing #act .acts button,body.playing #act #end,body.playing .qa button{op
     <button id="share" type="button">Share game</button>
     <button id="new" class="pri" type="button">New game</button>
   </div>
+  <div id="stockbar" aria-label="Your stores"></div>
 </header>
 <main>
   <div id="left">
@@ -980,7 +988,7 @@ function generateWorld(seedInput) {
    GAME ENGINE — game state is plain JSON, kept apart from the world.
    Functions take (world, state), mutate only state, and never touch the DOM.
    ====================================================================== */
-const SAVE_VERSION = 11; // bump when the rules change: older saves get a warning on Continue
+const SAVE_VERSION = 12; // bump when the rules change: older saves get a warning on Continue
 const CONFIG = {
   raidShare: 0.25,    // share of the defender's resource units taken by a raid (rounded up, at least 1)
   embassyCostShare: 0.01,       // embassy costs the builder 1% of its population...
@@ -1003,7 +1011,7 @@ const CONFIG = {
     preyChance: 0.07, preyRatio: 1.3, preyAlarmMax: 15,                                       // aggressive nations hunt weaker neighbours for goods they lack
     greedChance: 0.35, revengeChance: { aggressive: 0.7, trader: 0.35, isolationist: 0.2 }, revengeTurns: 3, revengeRatio: 0.9,
     attackChance: 0.6, attackRatio: 0.8,
-    sueChance: 0.25, sueAfterTurns: 4, acceptPeace: { aggressive: 0.25, trader: 0.7, isolationist: 0.85 },
+    sueChance: 0.25, sueAfterTurns: 5, acceptPeace: { aggressive: 0.25, trader: 0.7, isolationist: 0.85 },
     // war score (−100..+100, from the declarer's view): each battle shifts it by scoreMin..scoreMin+scoreSpread
     scoreMin: 15, scoreSpread: 10, losingScore: 40, losingSueChance: 0.6, exhaustedShare: 0.2,
     dragOnTurns: 10, goalScore: 60, defenderGoalScore: 30, imposePeaceChance: { aggressive: 0.35, trader: 0.7, isolationist: 0.85 }
@@ -1020,11 +1028,19 @@ const CONFIG = {
   alarm: { conquest: 35, betrayal: 15, decay: 2, levels: [10, 30, 60], pactAt: 30, coalitionAt: 60, coalitionChance: 0.25, coalitionStrength: 0.8,
     refuseRouteAt: 80, allyFactor: 60, pactJoinChance: 0.5 },
   cooldown: { ally: 8, route: 5 },
+  // military alliances: want ≥ need to sign; calls to arms answered by reliability; refusing breaks the alliance
+  alliance: { max: 3, need: 15, margin: 10, commonEnemy: 30, alarmWeight: 0.5, sharedAlarm: 10, bully: 22, bullyRatio: 1.3, bullyFormChance: 0.06, strengthWeight: 12,
+    opinionWeight: 0.25, alarmAtYou: 0.6, personality: { aggressive: { full: 8, defensive: 0 }, trader: { full: -15, defensive: 6 }, isolationist: { full: -40, defensive: -25 } },
+    warCostFull: 12, warCostDef: 6, longCost: 2, openCost: 6, openTurns: 12, subsidyWorth: 0.15, maxSubsidyShare: 0.6, embBonus: 3,
+    reliability: { aggressive: 0.8, trader: 0.7, isolationist: 0.45 }, routeDoubt: 0.2, embDoubt: 0.1, warDoubt: 0.1, wearyDoubt: 0.15, defendBonus: 0.25, offendCost: 0.1,
+    refuseRep: 15, leaveRep: 5, separateRep: 5, separateRepWorld: 1, abandonDemand: 25, abandonPeaceChance: 0.6,
+    upkeepCap: 0.03, nominalUpkeep: 0.25, aiDur: 20, formChance: 0.5, fullChance: 0.03, fullPartnerRatio: 0.8, offerPlayerChance: 0.06, offerMargin: 5,
+    leaveOpinion: -50, leaveChance: 0.1 },
   // negotiation: AI patience in rounds by personality; concessions; peace terms
   talks: { patience: { trade: { aggressive: 3, trader: 5, isolationist: 3 }, peace: { aggressive: 4, trader: 5, isolationist: 3 } },
     shade: 0.6, concede: 0.35, peaceMargin: 15, cooldown: 3, armisticeTurns: 5, armisticeUpkeep: 0.25, napTurns: 10, tributeTurns: 8, tributeDiscount: 0.6,
     cedeValue: 80, scoreDemand: 1.2, aggressiveDemand: 1.4, hurtRelief: 20, weakRelief: 15, tiredUpkeep: 0.04, tiredScore: 15, resumeChance: 0.15, aiArmisticeChance: 0.5 },
-  reach: { warAdjacentSeas: false, seaWar: true, aiSeaWarFactor: 0.2 },
+  reach: { boats: true, warAdjacentSeas: false, seaWar: true, aiSeaWarFactor: 0.2 },
   // a nation with no coast: caravans carry its trade and envoys two lands away; hills and distance defend it
   landlocked: { defend: 1.2, highlandBoost: 1.8, highland: ['iron', 'gems', 'stone', 'coal', 'copper'] }, // armies sail only across the seas their own coasts touch
   // Learn: study a talent you lack. Turns: base, or fewer with teachers (route or embassy partners who have it).
@@ -1072,7 +1088,7 @@ const CONFIG = {
     growthRoom: 0.2                            // full growth needs a food surplus of this share of consumption; none at zero surplus
   },
   empire: { freeTerritories: 4, overextend: 0.002, aiMaxTerritories: 7 },
-  routes: { max: 5, prosperity: 0.003, bonusValue: { trader: 14, isolationist: 2, aggressive: 1 }, aiCancelAfterStrain: 2 },
+  routes: { max: 5, perPartner: 2, prosperity: 0.003, bonusValue: { trader: 14, isolationist: 2, aggressive: 1 }, aiCancelAfterStrain: 2 },
   rep: { declare: -20, declareProvoked: -10, spyCaught: -10, breakRoute: -5, peaceEvery: 10, peaceBonus: 5, routeTurn: 0.5,
     hostile: -40, gangUpChance: 0.3, hostileWarChance: 0.06, generous: 40, generousBonus: 0.2 }
 };
@@ -1142,7 +1158,7 @@ function newGame(world) {
   const st = {
     v: 1, saveVersion: SAVE_VERSION, seed: world.seed, turn: 1, rng: Math.floor(seedRng() * 2147483647), player: null, playerFallen: false,
     nations: {}, owner: [], ruins: {}, cap: [], log: [], pending: [], history: [], nextId: world.territories.length,
-    embassies: {}, knowledge: {}, routes: [], rel: {}, grudges: {}, retaliation: {}, theyKnow: {}, attackedBy: {}, alarm: {}, pacts: [], cool: {},
+    embassies: {}, knowledge: {}, routes: [], rel: {}, grudges: {}, retaliation: {}, theyKnow: {}, attackedBy: {}, alarm: {}, pacts: [], alliances: [], cool: {},
     stats: { merges: 0, conquests: 0, collapses: 0, battles: 0, trades: 0, claims: 0 }
   };
   const areas = world.territories.map(t => t.areaCells), minA = Math.min(...areas), maxA = Math.max(...areas);
@@ -1194,7 +1210,7 @@ function targetsOf(world, st, nid) {
   return [...out.values()];
 }
 // ---- reach: who a nation can deal with ------------------------------------------
-// base: land borders and straits. Shipbuilding (coastal only): every coast on the seas your coasts touch, and on
+// base: land borders and straits. Boats (any coast, peaceful contact only): the coasts on your own seas. Shipbuilding (coastal only): every coast on the seas your coasts touch, and on
 // the seas next to those. For trade and embassies ('contact') also: through an embassy, the host and its
 // neighbours ("introductions"); with Diplomacy, neighbours of your neighbours. War, attack and union use 'war' reach.
 const seaGraphCache = new WeakMap();
@@ -1207,7 +1223,7 @@ function seaGraph(world) {
   for (const l of world.seaLinks) for (const a of terrSeas[l.a]) for (const b of terrSeas[l.b]) if (a !== b) { adj[a].add(b); adj[b].add(a); }
   const g = { terrSeas, seaTerr, adj }; seaGraphCache.set(world, g); return g;
 }
-const REACH_RANK = { land: 5, strait: 4, sea: 3, emb: 2, car: 1.5, dip: 1 };
+const REACH_RANK = { land: 5, strait: 4, sea: 3, boat: 2.5, emb: 2, car: 1.5, dip: 1 };
 function reachOf(world, st, nid, purpose) {
   const n = st.nations[nid], tab = linkTable(world), out = new Map(), T = tab.length;
   const add = (b, link, how, viaRuinOk) => {
@@ -1219,7 +1235,7 @@ function reachOf(world, st, nid, purpose) {
   const ship = hasTalent(n, 'shipbuilding');
   for (const a of n.territories) for (let b = 0; b < T; b++) {
     const l = tab[a][b]; if (!l) continue;
-    if (l === 'land') add(b, 'land', 'by land', true); else if (l === 'strait') add(b, 'strait', 'by strait', true); else if (ship && (purpose === 'contact' || CONFIG.reach.seaWar)) add(b, 'sea', 'by sea', true);
+    if (l === 'land') add(b, 'land', 'by land', true); else if (l === 'strait') add(b, 'strait', 'by strait', true); else if (ship && (purpose === 'contact' || CONFIG.reach.seaWar)) add(b, 'sea', 'by sea', true); else if (purpose === 'contact' && CONFIG.reach.boats) add(b, 'boat', 'by boat');
   }
   if (ship && (purpose === 'contact' || CONFIG.reach.seaWar)) {
     const G0 = seaGraph(world), seas = new Set();
@@ -1227,8 +1243,12 @@ function reachOf(world, st, nid, purpose) {
     for (const a of n.territories) for (const x of G0.terrSeas[a]) { seas.add(x); if (far) for (const y of G0.adj[x]) seas.add(y); }
     for (const x of seas) for (const b of G0.seaTerr[x]) add(b, 'sea', 'by sea', true);
   }
+  if (purpose === 'contact' && !ship && CONFIG.reach.boats) { // boats: any coast can trade and talk with the coasts on its own seas
+    const G0 = seaGraph(world);
+    for (const a of n.territories) if (world.territories[a].coastal) for (const x of G0.terrSeas[a]) for (const b of G0.seaTerr[x]) add(b, 'boat', 'by boat');
+  }
   if (purpose === 'contact') {
-    const near = tid => { const r = []; for (let b = 0; b < T; b++) if (tab[tid][b] === 'land' || tab[tid][b] === 'strait') r.push(b); return r; };
+    const near = tid => { const r = []; for (let b = 0; b < T; b++) if (tab[tid][b]) r.push(b); return r; }; // land, strait and sea neighbours
     for (const h in (st.embassies[nid] || {})) { const H = st.nations[h]; if (!H || !H.alive || H.isolated) continue;
       for (const t of H.territories) { add(t, 'emb', `via your embassy in ${H.name}`); for (const b of near(t)) add(b, 'emb', `via your embassy in ${H.name}`); } }
     if (inlandOf(st, n)) { // caravans: two lands away over land
@@ -1244,7 +1264,7 @@ function reachOf(world, st, nid, purpose) {
 const TALENT_INFO = {
   music: 'An art: your people Thrive (+2% growth).', painting: 'An art: your people Thrive (+2% growth).', storytelling: 'An art: your people Thrive (+2% growth).',
   weaving: 'Cloth for all: +0.4% growth every turn.', smithing: 'Iron counts double toward your army\'s strength.', medicine: 'Halves losses to hunger and plague; +0.5% growth.',
-  shipbuilding: 'Fleets: trade, embassies and war across the seas your coasts touch, and the seas next to them.', engineering: 'Walls and forts: stronger in defence.',
+  shipbuilding: 'Fleets: war across the seas your coasts touch; trade and embassies also reach the seas next to them (boats already reach your own seas).', engineering: 'Walls and forts: stronger in defence.',
   warfare: 'Drilled armies: stronger in attack.', diplomacy: 'Embassies and spies cost half; partners accept less; trade and embassies reach two nations away.'
 };
 const isCoastal = (world, n) => n.territories.some(t => world.territories[t].coastal);
@@ -1348,29 +1368,30 @@ const activeWars = st => (st.wars || []).filter(w => w.end == null);
 const warBetween = (st, a, b) => activeWars(st).find(w => (w.a === a && w.b === b) || (w.a === b && w.b === a));
 const warsOf = (st, id) => activeWars(st).filter(w => w.a === id || w.b === id);
 // just: a coalition or pact war (no reputation cost, no betrayal)
-function declareWar(world, st, a, b, just) {
+// just === 'ally': answering a call to arms (opt: {friend, group})
+function declareWar(world, st, a, b, just, opt) {
   if (warBetween(st, a.id, b.id)) return;
+  const allied = allianceBetween(st, a.id, b.id); // war on your own ally: the alliance ends in betrayal
+  if (allied) endAlliance(st, allied, 'betrayed', a);
   // betrayal: war on a trade partner, or on a nation hosting your embassy, at the moment of declaring
   const nap = napBetween(st, a.id, b.id);
-  const betray = !just && (!!routeBetween(st, a.id, b.id) || hasEmbassy(st, a.id, b.id) || !!nap);
+  const betray = (!just && (!!routeBetween(st, a.id, b.id) || hasEmbassy(st, a.id, b.id) || !!nap)) || !!allied;
   if (nap) { st.naps = st.naps.filter(p => p !== nap); st.stats.napBroken = (st.stats.napBroken || 0) + 1; }
-  (st.wars || (st.wars = [])).push(newWar(st, a.id, b.id));
+  const w = newWar(st, a.id, b.id); (st.wars || (st.wars = [])).push(w);
+  if (opt && opt.group) w.group = opt.group;
+  if (just === 'ally' && !reaches(world, st, a.id, b.id, 'war')) w.nominal = true; // it cannot reach the enemy: at war in name only
   st.stats.warsDeclared = (st.stats.warsDeclared || 0) + 1;
   const hit = st.attackedBy && st.attackedBy[a.id], provoked = just || (hit && hit.by === b.id && st.turn - hit.turn <= 5) || grudgeAgainst(st, a.id, b.id);
   addRep(a, (provoked ? CONFIG.rep.declareProvoked : CONFIG.rep.declare) * (betray ? 2 : 1) * (just ? 0 : 1));
-  logEvent(st, `⚔ ${who(st, a, 1)} declared war on ${who(st, b)}.`, 'war', [a.id, b.id]);
+  if (just === 'ally') logEvent(st, `⚔ ${who(st, a, 1)} honoured ${theirs(st, a)} alliance${opt && opt.friend ? ` with ${who(st, opt.friend)}` : ''} and declared war on ${who(st, b)}${w.nominal ? ' (in name only: no way to reach them)' : ''}.`, 'war', [a.id, b.id]);
+  else logEvent(st, `⚔ ${who(st, a, 1)} declared war on ${who(st, b)}.`, 'war', [a.id, b.id]);
   if (betray) {
     ((a.betrayals || (a.betrayals = {})))[b.id] = st.turn; st.stats.betrayals = (st.stats.betrayals || 0) + 1;
     logEvent(st, a.id === st.player ? `The world remembers your betrayal of ${b.tribeName}.` : `The world remembers how ${a.tribeName} betrayed ${who(st, b)}.`, 'war', [a.id, b.id]);
     raiseAlarm(world, st, a, CONFIG.alarm.betrayal, b.id);
   }
-  // a defensive pact against the aggressor: the other members join the war
-  if (!st._pactCall) { st._pactCall = true; try { for (const pk of pactsAgainst(st, a.id)) if (pk.members.includes(b.id)) {
-    const join = pk.members.map(id => st.nations[id]).filter(m => m && m.alive && m.id !== b.id && !m.isolated && !warBetween(st, m.id, a.id));
-    if (!join.length) continue;
-    logEvent(st, `🛡 The pact against ${who(st, a)} holds: ${join.map(m => m.id === st.player ? 'you' : m.tribeName).join(', ')} join${join.length === 1 && join[0].id !== st.player ? 's' : ''} the war.`, 'war', [a.id, ...join.map(m => m.id)]);
-    for (const m of join) declareWar(world, st, m, a, true);
-  } } finally { st._pactCall = false; } }
+  // a call to arms: the allies of both sides (one level only, so a war cannot chain across the world in one turn)
+  if (!st._calling) { st._calling = true; try { callAllies(world, st, a, b, w); } finally { st._calling = false; } }
   cutRoutesBetween(st, a.id, b.id, 'war');
   fx(st, { k: 'war', a: a.id, b: b.id, vis: true });
   closeEmbassy(st, a.id, b.id, 'expelled'); closeEmbassy(st, b.id, a.id, 'expelled');
@@ -1383,6 +1404,7 @@ function endWar(st, w, why) {
   const E = st.stats.warEnds || (st.stats.warEnds = {}); E[why] = (E[why] || 0) + 1;
   const A = st.nations[w.a], B = st.nations[w.b];
   if (why === 'peace' || why === 'stale' || why === 'forced' || why === 'agreed' || why === 'armistice') fx(st, { k: 'peace', a: w.a, b: w.b, vis: true });
+  if (why === 'peace' || why === 'forced' || why === 'agreed') separatePeace(st, w);
   const pair = B.id === st.player ? 'You and ' + A.tribeName : who(st, A, 1) + ' and ' + who(st, B);
   if (why === 'peace' || why === 'stale') logEvent(st, `🕊 ${pair} made peace${why === 'stale' ? ' after the fighting died down' : ''}.`, 'ally', [w.a, w.b]);
   if (why === 'forced') logEvent(st, `🕊 ${who(st, A, 1)} were beaten back and forced to accept peace with ${who(st, B)}.`, 'ally', [w.a, w.b]);
@@ -1391,6 +1413,8 @@ function endWarsOf(st, id) { for (const w of warsOf(st, id)) endWar(st, w, 'gone
 // would `winner` accept peace in war w now? (it has reached its goal, or the war has dragged on, or by temperament)
 function acceptsPeace(st, w, winner, out) {
   const C = CONFIG.war, sc = scoreFor(w, winner.id), goal = w.a === winner.id ? C.goalScore : C.defenderGoalScore;
+  const ab = abandonsAlly(st, winner.id, w.a === winner.id ? w.b : w.a); // allies still fighting: no separate peace
+  if (ab && rnd(st) < CONFIG.alliance.abandonPeaceChance) { if (out) out.reason = whyR('allies', `we will not abandon ${ab.id === st.player ? 'our allies' : ab.tribeName}`, 'they will not abandon their ally'); return false; }
   if (sc < 0) return true; // the side that is behind is glad of peace
   const yes = sc >= goal || st.turn - w.start >= C.dragOnTurns ? rnd(st) < 0.5 + 0.5 * C.acceptPeace[winner.personality] : rnd(st) < C.acceptPeace[winner.personality] * 0.4;
   if (!yes && out) out.reason = sc > 0 ? whyR('winning', `we are winning this war (score +${sc}) and mean to finish it`, 'they are winning and mean to finish it')
@@ -1444,9 +1468,12 @@ function warUpkeep(st, world) {
 }
 // every turn at war costs both sides people, battle or not
 function payWarUpkeep(world, st) {
+  const paid = {}, cap = {}; // several wars at once: the total is capped at a share of the people
   for (const w of activeWars(st)) for (const id of [w.a, w.b]) {
     const n = st.nations[id]; if (!n || !n.alive) continue;
-    const loss = Math.round(n.pop * upkeepRate(n) * (inArmistice(w) ? CONFIG.talks.armisticeUpkeep : 1));
+    if (cap[id] == null) { cap[id] = n.pop * CONFIG.alliance.upkeepCap; paid[id] = 0; }
+    const want = Math.round(n.pop * upkeepRate(n) * (inArmistice(w) ? CONFIG.talks.armisticeUpkeep : 1) * (w.nominal ? CONFIG.alliance.nominalUpkeep : 1));
+    const loss = Math.max(0, Math.min(want, Math.round(cap[id] - paid[id]))); paid[id] += loss;
     n.pop -= loss; if (id === w.a) w.upA += loss; else w.upB += loss;
     st.stats.warUpkeep = (st.stats.warUpkeep || 0) + loss;
   }
@@ -1544,7 +1571,7 @@ function resolveCounter(world, st, accept) {
   const c = st.counterOffer; st.counterOffer = null; if (!c) return;
   const me = st.nations[st.player], o = st.nations[c.target];
   if (!me || !me.alive || !o || !o.alive) return;
-  if (accept && routeOk(world, st, me.id, o.id)) openRoute(st, me, o, c.give, c.qg, c.get, c.qget);
+  if (accept && routeOk(world, st, me.id, o.id) && !goodsClash(st, me.id, c.give, o.id, c.get)) openRoute(st, me, o, c.give, c.qg, c.get, c.qget);
   else logEvent(st, `You declined the counteroffer from ${o.tribeName}.`, 'trade', [me.id, o.id]);
 }
 function recordKnowWarsChange() { /* wars are public: shown from live state, nothing to store */ }
@@ -1710,7 +1737,7 @@ function doAttack(world, st, a, tgt, fromPlayer) {
 // ---- refusal cooldowns: a refused proposal is not repeated to the same nation for a while ----
 const coolKey = (kind, a, b, x) => `${kind}:${a}:${b}${x ? ':' + x : ''}`;
 const cooling = (st, kind, a, b, x) => ((st.cool && st.cool[coolKey(kind, a, b, x)]) || 0) > st.turn;
-function setCool(st, kind, a, b, x) { const c = st.cool || (st.cool = {}); c[coolKey(kind, a, b, x)] = st.turn + CONFIG.cooldown[kind === 'a' ? 'ally' : 'route'];
+function setCool(st, kind, a, b, x) { const c = st.cool || (st.cool = {}); c[coolKey(kind, a, b, x)] = st.turn + CONFIG.cooldown[kind === 'a' || kind === 'l' ? 'ally' : 'route'];
   if (Object.keys(c).length > 400) for (const k in c) if (c[k] <= st.turn) delete c[k]; }
 
 // ---- alarm, defensive pacts, coalitions ---------------------------------------------
@@ -1728,46 +1755,27 @@ function raiseAlarm(world, st, a, amount, exceptId) {
 const alarmLabel = x => x < CONFIG.alarm.levels[0] ? 'Calm' : x < CONFIG.alarm.levels[1] ? 'Uneasy' : x < CONFIG.alarm.levels[2] ? 'Alarmed' : 'Hostile';
 // the strongest alarm toward a nation among the living
 const maxAlarmToward = (st, id) => aliveNations(st).reduce((m, o) => Math.max(m, o.id === id ? 0 : alarmOf(st, o.id, id)), 0);
-const pactsAgainst = (st, id) => (st.pacts || []).filter(p => p.against === id);
 const pactName = (st, ids) => ids.map(id => st.nations[id]).filter(Boolean).map(m => m.id === st.player ? 'you' : m.tribeName);
 const listAnd = xs => xs.length <= 1 ? (xs[0] || '') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1];
 // once a turn (after every nation has acted): alarm fades, pacts form or dissolve, an alarmed coalition may strike
 function diplomacyTurn(world, st) {
   const C = CONFIG.alarm, A = st.alarm || (st.alarm = {});
   for (const o in A) for (const x in A[o]) { A[o][x] -= C.decay; if (A[o][x] <= 0 || !st.nations[x] || !st.nations[x].alive || !st.nations[o] || !st.nations[o].alive) delete A[o][x]; }
-  st.pacts = (st.pacts || []).filter(pk => {
-    pk.members = pk.members.filter(id => st.nations[id] && st.nations[id].alive && id !== pk.against);
-    const X = st.nations[pk.against];
-    const keep = X && X.alive && pk.members.length >= 2 && pk.members.some(id => alarmOf(st, id, pk.against) >= C.levels[0]);
-    if (!keep && X && X.alive && pk.members.length) logEvent(st, `🛡 The defensive pact against ${who(st, X)} lapsed.`, 'ally', [pk.against, ...pk.members]);
-    return keep;
-  });
-  // AI nations alarmed by the same nation band together (the player is never signed up automatically)
+  // AI nations alarmed by the same nation ally (see allianceTurn); allies that fear it enough may strike together
   const subjects = new Set(); for (const o in A) for (const x in A[o]) if (A[o][x] >= C.pactAt) subjects.add(+x);
   for (const x of subjects) {
     const X = st.nations[x]; if (!X || !X.alive) continue;
-    const wary = aliveNations(st).filter(o => o.id !== x && o.id !== st.player && !o.isolated && alarmOf(st, o.id, x) >= C.pactAt && !warBetweenAllies(st, o.id, x)).sort((p, q) => alarmOf(st, q.id, x) - alarmOf(st, p.id, x));
-    let pk = pactsAgainst(st, x)[0];
-    for (const o of wary) {
-      if (pk && pk.members.includes(o.id)) continue;
-      if (pk) { if (pk.members.some(m => warBetween(st, m, o.id)) || rnd(st) >= C.pactJoinChance) continue;
-        pk.members.push(o.id); st.stats.pactJoins = (st.stats.pactJoins || 0) + 1;
-        logEvent(st, `🛡 ${capFirst(o.tribeName)} joined the defensive pact against ${who(st, X)}.`, 'ally', [x, o.id]); continue; }
-      const mate = wary.find(m => m.id !== o.id && !warBetween(st, m.id, o.id));
-      if (!mate) break;
-      pk = { id: (st.pactSeq = (st.pactSeq || 0) + 1), against: x, members: [o.id, mate.id], start: st.turn };
-      (st.pacts || (st.pacts = [])).push(pk); st.stats.pacts = (st.stats.pacts || 0) + 1;
-      logEvent(st, `🛡 ${capFirst(o.tribeName)} and ${mate.tribeName} formed a defensive pact against ${who(st, X)}.`, 'ally', [x, o.id, mate.id]);
-    }
+    const pk = pactsAgainst(st, x)[0];
     // a coalition: the pact strikes together once fear runs high and together they are strong enough
     if (pk && !st._coalition) {
-      const mem = pk.members.map(id => st.nations[id]).filter(m => m.alive && !m.isolated && !warBetween(st, m.id, x));
+      const mem = pk.members.map(id => st.nations[id]).filter(m => m && m.alive && !m.isolated && m.id !== st.player && !warBetween(st, m.id, x));
       const fear = mem.reduce((s, m) => s + alarmOf(st, m.id, x), 0) / Math.max(1, mem.length);
       const power = mem.reduce((s, m) => s + baseStrength(m, 'attack'), 0) / Math.max(1, baseStrength(X, 'defend'));
       if (mem.length >= 2 && fear >= C.coalitionAt && power >= C.coalitionStrength && rnd(st) < C.coalitionChance) {
         st.stats.coalitions = (st.stats.coalitions || 0) + 1;
         logEvent(st, `⚔ A coalition of ${listAnd(mem.map(m => m.tribeName))} declared war on ${who(st, X)}.`, 'war', [x, ...mem.map(m => m.id)]);
-        st._pactCall = true; try { for (const m of mem) { declareWar(world, st, m, X, true); fx(st, { k: 'war', a: m.id, b: x, vis: true }); } } finally { st._pactCall = false; }
+        const gid = (st.groupSeq = (st.groupSeq || 0) + 1);
+        st._calling = true; try { for (const m of mem) { declareWar(world, st, m, X, true, { group: gid }); fx(st, { k: 'war', a: m.id, b: x, vis: true }); } } finally { st._calling = false; }
         if (x === st.player) st.pending.push({ type: 'war', from: mem[0].id });
       }
     }
@@ -1791,6 +1799,12 @@ const repLabel = r => r >= 60 ? 'Trusted' : r >= 25 ? 'Respected' : r > -25 ? 'N
 const routesOf = (st, id) => (st.routes || []).filter(r => !r.tribute && (r.a === id || r.b === id));
 const allRoutesOf = (st, id) => (st.routes || []).filter(r => r.a === id || r.b === id);
 const routeBetween = (st, a, b) => (st.routes || []).find(r => !r.tribute && ((r.a === a && r.b === b) || (r.a === b && r.b === a)));
+const routesBetween = (st, a, b) => routesOf(st, a).filter(r => r.a === b || r.b === b);
+// a second route with the same partner must carry other goods both ways: what a already sends to b and gets from b
+function pairGoods(st, a, b) { const send = new Set(), get = new Set(); for (const r of routesBetween(st, a, b)) { const L = routeLeg(r, a); send.add(L.send); get.add(L.get); } return { send, get }; }
+const goodsClash = (st, a, give, b, get) => { const p = pairGoods(st, a, b); return p.send.has(give) || (get != null && p.get.has(get)); };
+const pairFull = (st, a, b) => routesBetween(st, a, b).length >= CONFIG.routes.perPartner;
+const sameGoodsReason = (st, give) => whyR('same', `we already get your ${RESOURCE_BY_ID[give].name} — a second route must carry other goods`, `you already send them ${RESOURCE_BY_ID[give].name}`);
 const routeLeg = (r, id) => r.a === id ? { send: r.ra, q: r.qa, get: r.rb, qg: r.qb, other: r.b, strained: r.sa } : { send: r.rb, q: r.qb, get: r.ra, qg: r.qa, other: r.a, strained: r.sb };
 // per-turn flows of a nation through its routes
 function flowsOf(st, id) {
@@ -1829,7 +1843,7 @@ function askFactor(st, n, from) {
 // may a and b open a route? (neighbours by land or sea, at peace, neither isolated, room for one more)
 function routeOk(world, st, a, b) {
   const A = st.nations[a], B = st.nations[b];
-  if (!A || !B || !A.alive || !B.alive || a === b || A.isolated || B.isolated || warBetween(st, a, b) || routeBetween(st, a, b)) return false;
+  if (!A || !B || !A.alive || !B.alive || a === b || A.isolated || B.isolated || warBetween(st, a, b) || pairFull(st, a, b)) return false;
   if (routesOf(st, a).length >= maxRoutesOf(st, A) || routesOf(st, b).length >= maxRoutesOf(st, B)) return false;
   return reaches(world, st, a, b, 'contact') || reaches(world, st, b, a, 'contact');
 }
@@ -1870,7 +1884,7 @@ const distrusts = (st, o, me) => opinion(st, o.id, me.id) <= -25;
 const hasPlenty = (st, o, give) => wantOf(st, o, give, 1) / RESOURCE_BY_ID[give].value < 0.6;
 // why a route cannot even be proposed (routeOk failed for a reachable, peaceful partner), or null
 function routeBlock(st, me, o) {
-  if (routeBetween(st, me.id, o.id)) return whyR('exists', 'we already trade with you', 'you already trade with them');
+  if (pairFull(st, me.id, o.id)) { const k = CONFIG.routes.perPartner; return k === 1 ? whyR('exists', 'we already trade with you', 'you already trade with them') : whyR('exists', `we already run ${NUMW[k]} routes with you`, `you already run ${NUMW[k]} routes with them`); }
   if (routesOf(st, me.id).length >= maxRoutesOf(st, me)) return whyR('mycap', `you already run ${NUMW[CONFIG.routes.max]} routes`, `you already run ${NUMW[CONFIG.routes.max]} routes`);
   const mx = maxRoutesOf(st, o);
   if (routesOf(st, o.id).length >= mx) return mx < CONFIG.routes.max ? whyR('isocap', `we trade with no more than ${NUMW[mx]} partners`, `they keep only ${NUMW[mx]} routes`)
@@ -1882,10 +1896,11 @@ function routeBlock(st, me, o) {
 function counterRoute(st, o, me, give, q, probe, out) {
   if (o.isolated || grudgeAgainst(st, o.id, me.id) || warBetween(st, o.id, me.id)) { if (out) out.reason = hardReason(st, o, me); return null; }
   if (!probe && rnd(st) < alarmOf(st, o.id, me.id) / CONFIG.alarm.refuseRouteAt) { if (out) out.reason = alarmReason(st, o, me); return null; } // wary of a conqueror
+  const used = pairGoods(st, me.id, o.id); if (used.send.has(give)) { if (out) out.reason = sameGoodsReason(st, give); return null; }
   const worth = wantOf(st, o, give, q) / askFactor(st, o, me) * (opinion(st, o.id, me.id) > CONFIG.rep.generous ? 1 + CONFIG.rep.generousBonus : 1);
   let best = null, bs = -Infinity;
   for (const id of Object.keys(o.resources)) {
-    if (id === give) continue;
+    if (id === give || used.get.has(id)) continue;
     const sp = spareOf(st, o, id); if (sp < 1) continue;
     const v = RESOURCE_BY_ID[id].value, qn = Math.min(sp, Math.floor(worth / v), fairQ(st, o, id, give, q)); if (qn < 1) continue;
     const sc = qn * v / worth + (catOf(id) === 'precious' ? -0.2 : 0) + (probe ? 0.05 : rnd(st) * 0.1); // close to the asked value, keep treasure
@@ -1907,6 +1922,7 @@ function answerRequest(st, o, me, give, qg, get, qget, probe) {
   const R2 = RESOURCE_BY_ID[get], R1 = RESOURCE_BY_ID[give];
   if (o.isolated || grudgeAgainst(st, o.id, me.id) || warBetween(st, o.id, me.id) || qtyOf(o, get) < 1)
     return { q: 0, why: 'none', reason: hardReason(st, o, me) || whyR('none', `we have no ${R2.name}`, `they have no ${R2.name}`) };
+  if (goodsClash(st, me.id, give, o.id, get)) return { q: 0, why: 'none', reason: pairGoods(st, me.id, o.id).send.has(give) ? sameGoodsReason(st, give) : whyR('same', `we already send you ${R2.name} — a second route must carry other goods`, `they already send you ${R2.name}`) };
   if (!probe && rnd(st) < alarmOf(st, o.id, me.id) / CONFIG.alarm.refuseRouteAt) return { q: 0, why: 'alarm', reason: alarmReason(st, o, me) };
   const spare = spareOf(st, o, get);
   const worth = (wantOf(st, o, give, qg) + routeBonus(st, o)) / askFactor(st, o, me) * (opinion(st, o.id, me.id) > CONFIG.rep.generous ? 1 + CONFIG.rep.generousBonus : 1);
@@ -2002,7 +2018,7 @@ function adviseTrades(world, st, pid, onlyId) {
           if (!N.ids.includes(get) || qtyOf(o, get) < 1) continue;
           const spo = spareOf(st, o, get); if (spo < 1) continue;
           for (const g of gives) {
-            if (g === get || !okGive(N, g)) continue;
+            if (g === get || !okGive(N, g) || goodsClash(st, pid, g, o.id, get)) continue;
             const R = room[g];
             let qget = Math.min(spo, A.maxQ, N.amt != null ? N.amt : Math.max(1, Math.floor(Math.min(spo, R.max * rVal(g) / rVal(get)) / 2)));
             let qg = Math.ceil(qget * rVal(get) / rVal(g) - 1e-9);
@@ -2021,7 +2037,7 @@ function adviseTrades(world, st, pid, onlyId) {
       } else {
         // blind: the partner chooses what to send; speak only of goods the player has seen
         const seen = N.ids.filter(known), vals = (seen.length ? seen : N.ids).map(rVal), avg = vals.reduce((s, v) => s + v, 0) / vals.length;
-        for (const g of gives.filter(g => okGive(N, g)).sort((a, b) => giveRank(b) - giveRank(a)).slice(0, 2)) {
+        for (const g of gives.filter(g => okGive(N, g) && !goodsClash(st, pid, g, o.id, null)).sort((a, b) => giveRank(b) - giveRank(a)).slice(0, 2)) {
           const R = room[g], qg = Math.max(1, Math.min(R.max, N.amt != null ? Math.ceil(N.amt * avg / rVal(g) - 1e-9) : Math.max(1, Math.ceil(R.sus / 2))));
           const c = counterRoute(st, o, me, g, qg, true), p = (c ? 0.85 : 0.1) * fear * cool(g);
           const sc = p * (seen.length ? 0.75 : 0.55) + giveRank(g) / 1000;
@@ -2218,7 +2234,23 @@ function mergeNations(world, st, a, b) {
     if (ia && ib) { st.routes.splice(st.routes.indexOf(r), 1); continue; }
     if (ia) r.a = id; if (ib) r.b = id;
   }
+  { // both partners may have traded with the same nation: keep at most perPartner routes each, never the same goods twice
+    const kept = {};
+    for (const r of (st.routes || []).slice()) { if (r.tribute || (r.a !== id && r.b !== id)) continue;
+      const L = routeLeg(r, id), k = kept[L.other] || (kept[L.other] = { n: 0, send: new Set(), get: new Set() });
+      if (k.n >= CONFIG.routes.perPartner || k.send.has(L.send) || k.get.has(L.get)) { st.routes.splice(st.routes.indexOf(r), 1); continue; }
+      k.n++; k.send.add(L.send); k.get.add(L.get); }
+    const mine = (st.routes || []).filter(r => !r.tribute && (r.a === id || r.b === id)).sort((x, y) => x.start - y.start); // and no more than its cap
+    for (const r of mine.slice(maxRoutesOf(st, n))) st.routes.splice(st.routes.indexOf(r), 1);
+  }
   for (const tid of n.territories) st.owner[tid] = id;
+  // alliances carry over (one between the partners ends; duplicates and any beyond the cap lapse)
+  for (const al of (st.alliances || []).slice()) {
+    const ia = al.a === a.id || al.a === b.id, ib = al.b === a.id || al.b === b.id;
+    if (ia && ib) { endAlliance(st, al, 'gone'); continue; }
+    if (ia) al.a = id; if (ib) al.b = id;
+    if (ia || ib) { const other = allyOf(al, id); if ((st.alliances || []).some(x => x !== al && ((x.a === id && x.b === other) || (x.b === id && x.a === other))) || alliancesOf(st, id).length > CONFIG.alliance.max) endAlliance(st, al, 'gone'); }
+  }
   a.alive = b.alive = false; a.mergedInto = b.mergedInto = id;
   st.nations[id] = n; st.stats.merges++;
   // embassies held by or hosted in either partner carry over to the merged nation
@@ -2249,6 +2281,7 @@ function mergeNations(world, st, a, b) {
 // act: {type:'pass'|'isolate'|'trade'|'attack'|'ally', target:{kind,id}, give, get}
 function validTargets(world, st, nid, type) {
   const n = st.nations[nid];
+  if (type === 'alliance') return alliancesOf(st, nid).length >= CONFIG.alliance.max ? [] : allianceTargets(world, st, nid);
   const anyone = ids => ids.map(id => ({ key: 'n:' + id, kind: 'nation', id, link: 'any' }));
   if (type === 'spy') return anyone(aliveNations(st).filter(o => o.id !== nid).map(o => o.id));
   if (type === 'peace') return anyone(warsOf(st, nid).filter(w => !inArmistice(w) && !(w.talksCool > st.turn)).map(w => w.a === nid ? w.b : w.a));
@@ -2256,13 +2289,19 @@ function validTargets(world, st, nid, type) {
   return reachOf(world, st, nid, type === 'trade' || type === 'embassy' ? 'contact' : 'war').filter(t => {
     if (type === 'attack') return t.kind === 'ruin' || (!!warBetween(st, nid, t.id) && !inArmistice(warBetween(st, nid, t.id))) || canRetaliate(st, nid, t.id); // nations only when at war (not under an armistice), or striking back at a caught spy
     if (t.kind !== 'nation') return false;
-    if (type === 'war') return !warBetween(st, nid, t.id) && (nid === st.player || !napBetween(st, nid, t.id)); // the AI keeps its non-aggression pacts
+    if (type === 'war') return !warBetween(st, nid, t.id) && (nid === st.player || (!napBetween(st, nid, t.id) && !allianceBetween(st, nid, t.id))); // the AI keeps its pacts and alliances
     const o = st.nations[t.id];
     if (o.isolated || warBetween(st, nid, o.id)) return false;
     if (type === 'trade') return Object.keys(n.resources).length > 0 && routeOk(world, st, nid, o.id);
     if (type === 'embassy') return !hasEmbassy(st, nid, o.id);
     return type === 'ally' && hasEmbassy(st, nid, o.id);
   });
+}
+// alliance partners: any nation you have an embassy with (no reach needed), at peace, not already allied
+function allianceTargets(world, st, nid) {
+  return Object.keys(st.embassies[nid] || {}).map(Number).map(id => st.nations[id])
+    .filter(o => o && o.alive && !o.isolated && o.id !== nid && !warBetween(st, nid, o.id) && !allianceBetween(st, nid, o.id))
+    .map(o => ({ key: 'n:' + o.id, kind: 'nation', id: o.id, link: 'any' }));
 }
 function offerPeace(world, st, a, b) {
   const w = warBetween(st, a.id, b.id); if (!w) return;
@@ -2287,7 +2326,7 @@ function applyAction(world, st, nid, act, fromPlayer) {
   }
   if (act.type === 'pass' || !act.target) return;
   if (act.type === 'talks' && fromPlayer && act.neg) { // concluded negotiations (trade or peace) are the player's action
-    st.answer = act.neg.kind === 'peace' ? concludePeace(world, st, act.neg) : concludeTrade(world, st, act.neg); return; }
+    st.answer = act.neg.kind === 'peace' ? concludePeace(world, st, act.neg) : act.neg.kind === 'alliance' ? concludeAlliance(world, st, act.neg) : concludeTrade(world, st, act.neg); return; }
   if (act.type === 'resume') { const w = act.target && warBetween(st, nid, act.target.id); if (w && inArmistice(w)) resumeWar(st, w, nid); return; }
   if (act.type === 'spy' || act.type === 'peace') {
     const o = st.nations[act.target.id];
@@ -2322,7 +2361,7 @@ function applyAction(world, st, nid, act, fromPlayer) {
       return;
     }
     const qget = Math.max(1, Math.round(act.qget || 1));
-    if (act.give === act.get || qtyOf(o, act.get) < 1) return;
+    if (act.give === act.get || qtyOf(o, act.get) < 1 || goodsClash(st, nid, act.give, o.id, act.get)) return;
     if (o.id === st.player) { fx(st, { k: 'trade', a: nid, b: o.id, vis: true, offer: true }); recordKnow(st, nid, 'contact'); recordKnow(st, nid, 'res', { id: act.give }); st.pending.push({ type: 'route', from: nid, give: act.give, qg, get: act.get, qget }); return; }
     if (!hasEmbassy(st, nid, o.id)) { // no embassy: a blind offer, the partner chooses what it sends back
       const c = counterRoute(st, o, n, act.give, qg);
@@ -2403,6 +2442,7 @@ function tradeRound(world, st, neg, t) {
   if (t.get && t.qget * RESOURCE_BY_ID[t.get].value > 1.6 * (t.qg * RESOURCE_BY_ID[t.give].value + (t.sweet ? t.sweet.q * RESOURCE_BY_ID[t.sweet.id].value / 10 : 0)) && cost(neg, 1)) { neg.last = t; return walk(st, neg, o); }
   neg.last = t;
   const hard = hardReason(st, o, me); if (hard) return say(neg, o, endTalks(st, neg, 'refused', hard));
+  if (goodsClash(st, me.id, t.give, o.id, t.get)) return say(neg, o, endTalks(st, neg, 'refused', answerRequest(st, o, me, t.give, t.qg, t.get || t.give, 1, true).reason || sameGoodsReason(st, t.give)));
   if (!t.get) { // blind opening: they name what they would send, and reveal it
     const out = {}, c = counterRoute(st, o, me, t.give, t.qg, true, out);
     if (!c) return say(neg, o, endTalks(st, neg, 'refused', out.reason));
@@ -2412,12 +2452,26 @@ function tradeRound(world, st, neg, t) {
     neg.log.push({ by: 'them', text: `${capFirst(o.tribeName)} counter: ${tradeTermsText(neg.ai)}.` });
     return neg;
   }
-  const m = tradeMax(st, o, me, t);
+  const m = tradeMax(st, o, me, t), V = id => RESOURCE_BY_ID[id].value;
+  const held = neg.aiPos != null && neg.ai && neg.ai.get === t.get && neg.ai.give === t.give; // they have countered on these goods
+  if (held && m.q >= 1) {
+    // they hold to their last counter: it moves (part of the way toward what they could bear) only when you move toward them;
+    // giving more than in their counter raises it by what the extra is worth
+    const toward = !!(prev && prev.get === t.get && prev.give === t.give && (t.qg > prev.qg || t.qget < prev.qget || (t.sweet ? t.sweet.q : 0) > (prev.sweet ? prev.sweet.q : 0)));
+    const p0 = neg.aiPos, L = t.dur ? Math.min(t.dur, 10) : 10;
+    const more = (t.qg - neg.ai.qg) * V(t.give) + ((t.sweet ? t.sweet.q * V(t.sweet.id) : 0) - (neg.ai.sweet ? neg.ai.sweet.q * V(neg.ai.sweet.id) : 0)) / L;
+    const bonus = Math.max(0, Math.floor(more / V(t.get) + 1e-9)); // what giving more than in their counter is worth to them
+    if (t.qget <= Math.min(m.q, p0 + bonus)) { neg.ai = t; neg.log.push({ by: 'them', text: `${capFirst(o.tribeName)} accept.` }); return endTalks(st, neg, 'agreed'); }
+    // never more than their last counter: a new counter concedes a little, and only if you moved toward them
+    let pos = toward ? Math.max(p0 + (p0 < m.q ? 1 : 0), Math.round(p0 + T.concede * (m.q - p0))) : p0;
+    pos = Math.min(m.q, pos + bonus, t.qget - 1);
+    neg.aiPos = Math.max(1, pos); neg.ai = { ...t, qget: neg.aiPos };
+    neg.log.push({ by: 'them', text: `${capFirst(o.tribeName)} ${pos > p0 ? 'counter' : 'hold to their offer'}: ${tradeTermsText(neg.ai)} — ${m.reason ? m.reason.text : 'that is our offer'}.` });
+    return neg;
+  }
   if (m.q >= t.qget) { neg.ai = t; neg.log.push({ by: 'them', text: `${capFirst(o.tribeName)} accept.` }); return endTalks(st, neg, 'agreed'); }
-  if (m.q >= 1) { // open low, then concede part of the way toward what they could bear each round
-    const p0 = neg.aiPos;
-    const pos = p0 == null || !neg.ai || neg.ai.get !== t.get ? Math.max(1, Math.floor(m.q * T.shade)) : Math.min(m.q, Math.max(p0 + (p0 < m.q ? 1 : 0), Math.round(p0 + T.concede * (m.q - p0))));
-    neg.aiPos = Math.max(1, Math.min(pos, t.qget - 1)); neg.ai = { ...t, qget: neg.aiPos };
+  if (m.q >= 1) { // open low; later rounds concede only when you move toward them (above)
+    neg.aiPos = Math.max(1, Math.min(Math.floor(m.q * T.shade), t.qget - 1)); neg.ai = { ...t, qget: neg.aiPos };
     neg.log.push({ by: 'them', text: `${capFirst(o.tribeName)} counter: ${tradeTermsText(neg.ai)} — ${m.reason ? m.reason.text : 'that is our offer'}.` });
     return neg;
   }
@@ -2439,7 +2493,7 @@ function concludeTrade(world, st, neg) {
   const rounds = `${n} round${n === 1 ? '' : 's'}`;
   if (neg.status === 'agreed' && neg.ai && neg.ai.get) {
     const t = neg.ai;
-    if (!o || !o.alive || !me || !me.alive || !(routeOk(world, st, me.id, o.id)) || qtyOf(me, t.give) < 1 ) { const tx = `The deal with ${o ? o.tribeName : 'them'} fell through.`; logEvent(st, tx, 'trade', [neg.me, neg.o]); return tx; }
+    if (!o || !o.alive || !me || !me.alive || !(routeOk(world, st, me.id, o.id)) || qtyOf(me, t.give) < 1 || goodsClash(st, me.id, t.give, o.id, t.get)) { const tx = `The deal with ${o ? o.tribeName : 'them'} fell through.`; logEvent(st, tx, 'trade', [neg.me, neg.o]); return tx; }
     const r = openRoute(st, me, o, t.give, t.qg, t.get, t.qget, true);
     if (t.dur) r.ends = st.turn + t.dur;
     if (t.sweet && t.sweet.q > 0) { const q = Math.min(t.sweet.q, stockOf(me, t.sweet.id)); me.stock[t.sweet.id] = stockOf(me, t.sweet.id) - q; o.stock = o.stock || {}; o.stock[t.sweet.id] = stockOf(o, t.sweet.id) + q; }
@@ -2512,14 +2566,21 @@ function startPeaceTalks(world, st, me, o, byAI) {
   const w = warBetween(st, me.id, o.id); if (!w) return null;
   const neg = { kind: 'peace', me: me.id, o: o.id, war: w, round: 0, log: [], status: 'open', byAI: !!byAI };
   neg.pat = neg.pat0 = patienceOf(st, o, me, 'peace');
-  const D = peaceDemand(st, w, o, me), C = CONFIG.talks;
-  neg.walkAway = D; neg.aiPos = D + Math.max(C.peaceMargin, Math.abs(D) * 0.4); // its opening ask, conceding toward D
-  if (byAI) { neg.ai = peaceAsk(st, w, o, me, neg.aiPos); neg.log.push({ by: 'them', text: `${capFirst(o.tribeName)} propose peace: ${peaceTermsText(st, neg.ai, me.id)}.` }); }
+  const C = CONFIG.talks, ab = abandonsAlly(st, o.id, me.id);
+  let D = peaceDemand(st, w, o, me); if (ab) { D += CONFIG.alliance.abandonDemand; neg.abandon = ab.id; } // a separate peace while an ally fights on costs more
+  neg.walkAway = D;
+  // peace for the whole coalition: every war between the two sides ends together, judged on the combined score
+  const cw = coalitionWars(st, me.id, o.id);
+  if (cw.length > 1) { const their = new Set(coalitionSide(st, o.id, me.id)), L = cw.reduce((x, v) => x + scoreFor(v, their.has(v.a) ? v.a : v.b), 0) / cw.length;
+    neg.coal = { n: cw.length, D: peaceDemand(st, { ...w, a: o.id, b: me.id, score: Math.round(L), upA: w.a === o.id ? w.upA : w.upB, upB: w.a === o.id ? w.upB : w.upA }, o, me) }; }
+  // the AI's ask sits `gap` above its walk-away point; it narrows only when you move toward it
+  if (byAI) { neg.gap = Math.max(C.peaceMargin, Math.abs(D) * 0.4); neg.ai = peaceAsk(st, w, o, me, D + neg.gap); neg.log.push({ by: 'them', text: `${capFirst(o.tribeName)} propose peace: ${peaceTermsText(st, neg.ai, me.id)}.` }); }
   return neg;
 }
 function peaceRound(world, st, neg, t) {
   const me = st.nations[neg.me], o = st.nations[neg.o], w = neg.war, C = CONFIG.talks;
   t = { ...t }; for (const k of PEACE_KEYS) if (!t[k]) delete t[k];
+  if (!t.coalition || !neg.coal) delete t.coalition;
   neg.round++;
   if (t.armistice) {
     neg.log.push({ by: 'you', text: 'You propose an armistice.' });
@@ -2528,16 +2589,16 @@ function peaceRound(world, st, neg, t) {
     if (cost(neg, 1)) return walk(st, neg, o); return neg;
   }
   if (!validPeaceTerms(st, w, t)) { neg.log.push({ by: 'them', text: 'Those terms cannot be met.' }); if (cost(neg, 1)) return walk(st, neg, o); return neg; }
-  neg.log.push({ by: 'you', text: `You propose: ${peaceTermsText(st, t, me.id)}.` });
-  const v = peaceValue(st, o, t);
+  neg.log.push({ by: 'you', text: `You propose: ${peaceTermsText(st, t, me.id)}${t.coalition ? ', for the whole coalition' : ''}.` });
+  const v = peaceValue(st, o, t), D = t.coalition ? neg.coal.D : neg.walkAway, toward = neg.lastV != null && v > neg.lastV;
   if (neg.lastV != null) { if (cost(neg, v > neg.lastV ? 0.5 : v === neg.lastV ? 1.5 : 2)) { neg.last = t; return walk(st, neg, o); } }
   neg.last = t; neg.lastV = v;
-  if (v >= neg.walkAway) { neg.ai = t; neg.log.push({ by: 'them', text: `${capFirst(o.tribeName)} accept.` }); return endTalks(st, neg, 'agreed'); }
-  if (neg.round > 1) neg.aiPos = neg.aiPos - C.concede * (neg.aiPos - neg.walkAway);
-  if (neg.aiPos - neg.walkAway < 4) neg.aiPos = neg.walkAway;
-  neg.ai = peaceAsk(st, w, o, me, Math.max(neg.walkAway, neg.aiPos));
-  const L = scoreFor(w, o.id);
-  neg.log.push({ by: 'them', text: `${capFirst(o.tribeName)} counter: ${peaceTermsText(st, neg.ai, me.id)} — ${L > 0 ? `we are winning (score +${L})` : 'that is what peace is worth to us'}.` });
+  if (v >= D + (neg.gap || 0)) { neg.ai = t; neg.log.push({ by: 'them', text: `${capFirst(o.tribeName)} accept.` }); return endTalks(st, neg, 'agreed'); }
+  if (neg.gap == null) neg.gap = Math.max(C.peaceMargin, Math.abs(D) * 0.4);
+  else if (toward) { neg.gap -= C.concede * neg.gap; if (neg.gap < 4) neg.gap = 0; } // a new counter concedes only if you moved toward them
+  neg.ai = peaceAsk(st, w, o, me, D + neg.gap); if (t.coalition) neg.ai.coalition = true;
+  const L = scoreFor(w, o.id), ab = !t.coalition && neg.abandon != null && st.nations[neg.abandon];
+  neg.log.push({ by: 'them', text: `${capFirst(o.tribeName)} counter: ${peaceTermsText(st, neg.ai, me.id)}${t.coalition ? ', for the whole coalition' : ''} — ${ab ? `we will not abandon ${ab.tribeName}` : L > 0 ? `we are winning (score +${L})` : 'that is what peace is worth to us'}.` });
   return neg;
 }
 // if talks fail but both sides are tired, an armistice is offered instead
@@ -2587,9 +2648,10 @@ function concludePeace(world, st, neg) {
   if (!w || w.end != null) return '';
   keepTalk(st, neg);
   if (neg.status === 'agreed' && neg.ai && validPeaceTerms(st, w, neg.ai)) {
-    const txt = peaceTermsText(st, neg.ai, me.id);
-    applyPeace(world, st, w, neg.ai);
-    const tx = `🕊 ${n ? `After ${rounds} you and ${o.tribeName}` : `You and ${o.tribeName}`} made peace: ${txt}.`; logEvent(st, tx, 'ally', [me.id, o.id]); return tx;
+    const txt = peaceTermsText(st, neg.ai, me.id), others = neg.ai.coalition ? coalitionWars(st, me.id, o.id).filter(x => x !== w) : [];
+    st._coalitionPeace = others.length > 0;
+    try { applyPeace(world, st, w, neg.ai); for (const x of others) applyPeace(world, st, x, neg.ai.nap ? { nap: neg.ai.nap } : {}); } finally { st._coalitionPeace = false; }
+    const tx = `🕊 ${n ? `After ${rounds} you and ${o.tribeName}` : `You and ${o.tribeName}`} made peace${others.length ? ` for both coalitions (${others.length + 1} wars end)` : ''}: ${txt}.`; logEvent(st, tx, 'ally', [me.id, o.id]); return tx;
   }
   if (neg.status === 'armistice') { startArmistice(st, w); return `🏳 Armistice with ${o.tribeName} for ${CONFIG.talks.armisticeTurns} turns.`; }
   w.talksCool = st.turn + CONFIG.talks.cooldown;
@@ -2614,6 +2676,268 @@ function aiMakePeace(world, st, w) {
   applyPeace(world, st, w, t);
   logEvent(st, `🕊 ${who(st, A, 1)} and ${who(st, B)} made peace${any ? (seen ? `: ${txt}` : ' with terms') : ''}.`, 'ally', [w.a, w.b]);
 }
+
+// ---- military alliances ----------------------------------------------------------------
+// st.alliances: [{id, a, b, type: 'defensive'|'full', start, until (null: open-ended), vs (the threat that brought
+// them together, or null), sub: {from, id, q}|null}]. Allies are called to arms when a war starts: Defensive and Full
+// allies of the side attacked, Full allies of the side that declared. Answering is free (no action).
+const alliancesOf = (st, id) => (st.alliances || []).filter(x => x.a === id || x.b === id);
+const allianceBetween = (st, a, b) => (st.alliances || []).find(x => (x.a === a && x.b === b) || (x.a === b && x.b === a));
+const allyOf = (al, id) => al.a === id ? al.b : al.a;
+const alliesOf = (st, id) => alliancesOf(st, id).map(al => st.nations[allyOf(al, id)]).filter(n => n && n.alive);
+const ALLY_TYPE = { defensive: 'defensive', full: 'full' };
+function allianceTermsText(st, t, me) {
+  const nm = id => id === me ? 'you' : st.nations[id] ? st.nations[id].name : '?';
+  const parts = [`${t.type === 'full' ? 'a full' : 'a defensive'} alliance ${t.dur ? `for ${t.dur} turns` : 'with no end date'}`];
+  if (t.sub && t.sub.q > 0) parts.push(`${nm(t.sub.from)} pay${t.sub.from === me ? '' : 's'} a subsidy of ${tq(t.sub.q, t.sub.id)} per turn`);
+  if (t.emb) parts.push('embassies both ways');
+  return parts.join('; ');
+}
+// the ally of x (if any) that is still at war with z: signing a separate peace would leave it to fight alone
+function abandonsAlly(st, x, z) {
+  for (const al of alliancesOf(st, x)) { const y = allyOf(al, x); if (y !== z && warBetween(st, y, z) && st.nations[y] && st.nations[y].alive) return st.nations[y]; }
+  return null;
+}
+// a's side in its war with b: a and its allies at war with b or with b's allies (one level is enough for the display)
+function coalitionSide(st, a, b) {
+  const side = new Set([a]), foe = new Set([b]);
+  for (const y of alliesOf(st, b)) if (warBetween(st, y.id, a)) foe.add(y.id);
+  for (const y of alliesOf(st, a)) if ([...foe].some(f => warBetween(st, y.id, f))) side.add(y.id);
+  return [...side];
+}
+// every active war between the two sides of the a–b war
+function coalitionWars(st, a, b) {
+  const A = coalitionSide(st, a, b), B = coalitionSide(st, b, a), out = [];
+  for (const x of A) for (const y of B) { const w = warBetween(st, x, y); if (w && !inArmistice(w) && !out.includes(w)) out.push(w); }
+  return out;
+}
+// how much o wants an alliance with me on terms t (≥ CONFIG.alliance.need: yes); out.reason says why not
+function allianceWant(world, st, o, me, t, out) {
+  const C = CONFIG.alliance, P = o.personality; let v = 0, threat = 0;
+  for (const w of warsOf(st, o.id)) { const e = w.a === o.id ? w.b : w.a; if (e !== me.id && (warBetween(st, me.id, e) || reaches(world, st, me.id, e, 'war'))) threat = Math.max(threat, C.commonEnemy); }
+  let worst = 0, worstId = null; for (const x in (st.alarm && st.alarm[o.id]) || {}) if (+x !== me.id && st.alarm[o.id][x] > worst) { worst = st.alarm[o.id][x]; worstId = +x; }
+  threat = Math.max(threat, worst * C.alarmWeight + (worstId != null && alarmOf(st, me.id, worstId) >= CONFIG.alarm.levels[0] ? C.sharedAlarm : 0));
+  for (const tg of targetsOf(world, st, o.id)) { const x = tg.kind === 'nation' && st.nations[tg.id];
+    if (x && x.id !== me.id && x.personality === 'aggressive' && strengthRatio(x, o) > C.bullyRatio) { threat = Math.max(threat, C.bully); break; } }
+  v += threat; if (out) out.threat = threat;
+  const r = baseStrength(me, 'attack') / Math.max(1, baseStrength(o, 'defend'));
+  v += C.strengthWeight * (Math.min(r, 2) - 0.6);
+  v += opinion(st, o.id, me.id) * C.opinionWeight - alarmOf(st, o.id, me.id) * C.alarmAtYou;
+  v += (C.personality[P] || {})[t.type] || 0;
+  const myWars = warsOf(st, me.id).filter(w => !inArmistice(w)).length; v -= myWars * (t.type === 'full' ? C.warCostFull : C.warCostDef);
+  v -= t.dur ? (t.dur > 10 ? C.longCost : 0) : C.openCost;
+  if (t.sub && t.sub.q > 0) v += (t.sub.from === o.id ? -1 : 1) * RESOURCE_BY_ID[t.sub.id].value * t.sub.q * (t.dur || C.openTurns) * C.subsidyWorth;
+  if (t.emb) v += C.embBonus;
+  if (out && v < C.need) out.reason = P === 'isolationist' && threat < C.need ? whyR('aloof', 'we keep to ourselves', 'they keep to themselves')
+    : distrusts(st, o, me) ? trustReason(me) : alarmOf(st, o.id, me.id) >= CONFIG.alarm.levels[1] ? alarmReason(st, o, me)
+    : myWars && t.type === 'full' ? whyR('wars', 'your wars are not ours to fight', 'your wars are not theirs to fight')
+    : threat < C.commonEnemy / 2 ? whyR('nothreat', 'we see no common threat', 'they see no common threat')
+    : whyR('value', 'an alliance with you is worth too little to us', 'it is worth too little to them');
+  return v;
+}
+function allianceBlock(st, o, me) {
+  const C = CONFIG.alliance, h = hardReason(st, o, me); if (h) return h;
+  if (allianceBetween(st, o.id, me.id)) return whyR('allied', 'we are already your allies', 'already allied');
+  if (alliancesOf(st, o.id).length >= C.max) return whyR('cap', `we already have ${C.max} alliances`, `they have ${C.max} alliances already`);
+  if (alliancesOf(st, me.id).length >= C.max) return whyR('cap', `you already have ${C.max} alliances`, `you have ${C.max} alliances already`);
+  return null;
+}
+// the terms o would ask for to reach want X (from t): a defensive pact, a shorter term, then a subsidy from me
+function allianceAsk(world, st, o, me, t, X) {
+  const C = CONFIG.alliance; let a = { ...t, sub: t.sub ? { ...t.sub } : null };
+  const W = x => allianceWant(world, st, o, me, x);
+  if (W(a) < X && a.type === 'full' && W({ ...a, type: 'defensive' }) > W(a)) a.type = 'defensive';
+  if (W(a) < X && !a.dur) a.dur = 20;
+  if (W(a) < X && a.dur > 10) a.dur = 10;
+  if (a.sub && a.sub.from === o.id && W(a) < X) { a.sub = null; } // they will not pay
+  let gap = X - W(a);
+  if (gap > 0) {
+    const id = (a.sub && a.sub.from === me.id && a.sub.id) || Object.keys(me.resources).filter(x => me.resources[x] > 0).sort((p, q) => prodOf(me, q) * RESOURCE_BY_ID[q].value - prodOf(me, p) * RESOURCE_BY_ID[p].value)[0];
+    if (!id) return null;
+    const per = RESOURCE_BY_ID[id].value * (a.dur || C.openTurns) * C.subsidyWorth, have = a.sub && a.sub.from === me.id && a.sub.id === id ? a.sub.q : 0;
+    const q = have + Math.ceil(gap / per), cap = Math.max(1, Math.floor(prodOf(me, id) * C.maxSubsidyShare));
+    if (q > cap) return null;
+    a.sub = { from: me.id, id, q };
+  }
+  return a;
+}
+function startAllianceTalks(world, st, me, o, init) {
+  const neg = { kind: 'alliance', me: me.id, o: o.id, round: 0, log: [], status: 'open', live: true };
+  neg.pat = neg.pat0 = patienceOf(st, o, me, 'trade');
+  if (init) { neg.ai = { ...init }; neg.byAI = true; neg.gap = 0; neg.log.push({ by: 'them', text: `${capFirst(o.tribeName)} propose ${allianceTermsText(st, init, me.id)}.` }); }
+  return neg;
+}
+function allianceRound(world, st, neg, t) {
+  const me = st.nations[neg.me], o = st.nations[neg.o], C = CONFIG.alliance, T = CONFIG.talks;
+  t = { type: t.type === 'full' ? 'full' : 'defensive', dur: +t.dur || 0, sub: t.sub && t.sub.q > 0 ? { from: t.sub.from, id: t.sub.id, q: Math.round(t.sub.q) } : null, emb: !!t.emb };
+  neg.round++;
+  neg.log.push({ by: 'you', text: `You propose ${allianceTermsText(st, t, me.id)}.` });
+  const out = {}, v = allianceWant(world, st, o, me, t, out), toward = neg.lastV != null && v > neg.lastV;
+  if (neg.lastV != null && cost(neg, v > neg.lastV ? 0.5 : v === neg.lastV ? 1.5 : 2)) { neg.last = t; return walk(st, neg, o); }
+  neg.last = t; neg.lastV = v;
+  const hard = allianceBlock(st, o, me); if (hard) return say(neg, o, endTalks(st, neg, 'refused', hard));
+  if (v >= C.need + (neg.gap || 0)) { neg.ai = t; neg.log.push({ by: 'them', text: `${capFirst(o.tribeName)} accept.` }); return endTalks(st, neg, 'agreed'); }
+  if (o.personality === 'isolationist' && out.threat < C.need) return say(neg, o, endTalks(st, neg, 'refused', out.reason || whyR('aloof', 'we keep to ourselves', 'they keep to themselves'))); // no price buys them without a threat
+  if (neg.gap == null) neg.gap = C.margin;
+  else if (toward) { neg.gap -= T.concede * neg.gap; if (neg.gap < 2) neg.gap = 0; }
+  const ask = allianceAsk(world, st, o, me, t, C.need + neg.gap);
+  if (!ask) return say(neg, o, endTalks(st, neg, 'refused', out.reason || whyR('value', 'an alliance with you is worth too little to us')));
+  neg.ai = ask;
+  neg.log.push({ by: 'them', text: `${capFirst(o.tribeName)} counter: ${allianceTermsText(st, ask, me.id)} — ${out.reason ? out.reason.text : 'that is our price'}.` });
+  return neg;
+}
+function formAlliance(world, st, a, b, t, vs) {
+  const C = CONFIG.alliance;
+  const al = { id: (st.allianceSeq = (st.allianceSeq || 0) + 1), a: a.id, b: b.id, type: t.type === 'full' ? 'full' : 'defensive', start: st.turn, until: t.dur ? st.turn + t.dur : null, vs: vs == null ? null : vs, sub: null };
+  (st.alliances || (st.alliances = [])).push(al); st.stats.alliances = (st.stats.alliances || 0) + 1;
+  if (t.sub && t.sub.q > 0) { const F = st.nations[t.sub.from], R = F && (F.id === a.id ? b : a);
+    if (F && R) { const r = { id: (st.routeSeq = (st.routeSeq || 0) + 1), a: F.id, b: R.id, ra: t.sub.id, qa: t.sub.q, rb: t.sub.id, qb: 0, start: st.turn, sa: 0, sb: 0, tribute: true, subsidy: al.id, ends: al.until };
+      if (r.ends == null) delete r.ends; st.routes.push(r); al.sub = { ...t.sub }; } }
+  if (t.emb) for (const [x, y] of [[a.id, b.id], [b.id, a.id]]) if (!hasEmbassy(st, x, y)) (st.embassies[x] || (st.embassies[x] = {}))[y] = st.turn;
+  const seen = st.player != null && (a.id === st.player || b.id === st.player || hasEmbassy(st, st.player, a.id) || hasEmbassy(st, st.player, b.id));
+  const pair = b.id === st.player || a.id === st.player ? `You and ${(a.id === st.player ? b : a).tribeName}` : `${who(st, a, 1)} and ${who(st, b)}`;
+  logEvent(st, `🤝 ${pair} formed a ${al.type} alliance${al.until ? ` for ${t.dur} turns` : ''}${vs != null && st.nations[vs] ? ` against the threat of ${who(st, st.nations[vs])}` : ''}${al.sub && seen ? `, with a subsidy of ${resQty(al.sub.q, al.sub.id)} per turn` : ''}.`, 'ally', [a.id, b.id]);
+  fx(st, { k: 'ally', a: a.id, b: b.id, vis: true, alliance: true });
+  return al;
+}
+// why: 'expired' | 'left' (−5) | 'abandoned' (refused a call to arms, −15) | 'betrayed' (war on an ally) | 'gone'
+function endAlliance(st, al, why, by) {
+  const i = (st.alliances || []).indexOf(al); if (i < 0) return;
+  st.alliances.splice(i, 1);
+  for (const r of (st.routes || []).slice()) if (r.subsidy === al.id) cutRoute(st, r, 'gone');
+  const C = CONFIG.alliance, A = st.nations[al.a], B = st.nations[al.b], X = by && st.nations[by.id], Y = X && st.nations[allyOf(al, X.id)];
+  const E = st.stats.allianceEnds || (st.stats.allianceEnds = {}); E[why] = (E[why] || 0) + 1;
+  if (why === 'gone' || !A || !B || !A.alive || !B.alive) return;
+  const pair = B.id === st.player || A.id === st.player ? `you and ${(A.id === st.player ? B : A).tribeName}` : `${who(st, A)} and ${who(st, B)}`;
+  if (why === 'expired') logEvent(st, `🤝 The alliance between ${pair} expired.`, 'ally', [al.a, al.b]);
+  if (why === 'left') { addRep(X, -C.leaveRep); addRel(st, Y.id, X.id, -C.leaveRep * 2); logEvent(st, `${who(st, X, 1)} left ${theirs(st, X)} alliance with ${who(st, Y)}.`, 'ally', [al.a, al.b]); }
+  if (why === 'abandoned') { addRep(X, -C.refuseRep); addRel(st, Y.id, X.id, -C.refuseRep * 2); st.stats.callsRefused = (st.stats.callsRefused || 0) + 1;
+    logEvent(st, X.id === st.player ? `You abandoned your alliance with ${Y.tribeName}.` : `${capFirst(X.tribeName)} abandoned their alliance with ${Y.id === st.player ? 'you' : Y.tribeName}.`, 'war', [al.a, al.b]); }
+}
+function leaveAlliance(st, al, n) {
+  if (al.until != null && st.turn >= al.until) return endAlliance(st, al, 'expired');
+  endAlliance(st, al, 'left', n);
+}
+// how likely c is to honour a call to fight `enemy` for `friend` (0..1); defensive: friend was attacked
+function reliability(world, st, c, friend, enemy, defensive) {
+  const C = CONFIG.alliance; let p = C.reliability[c.personality] || 0.5;
+  if (enemy) {
+    const r = baseStrength(c, 'attack') / Math.max(1, baseStrength(enemy, 'defend')); p *= r < 0.5 ? 0.6 : r > 1.5 ? 1.15 : 1;
+    if (routeBetween(st, c.id, enemy.id)) p -= C.routeDoubt; if (hasEmbassy(st, c.id, enemy.id)) p -= C.embDoubt;
+  }
+  p -= warsOf(st, c.id).filter(w => !enemy || (w.a !== enemy.id && w.b !== enemy.id)).length * C.warDoubt;
+  if (exhaustedAny(st, c)) p -= C.wearyDoubt;
+  p += defensive ? C.defendBonus : -C.offendCost;
+  if (friend) p += opinion(st, c.id, friend.id) / 200;
+  return Math.max(0.05, Math.min(0.95, p));
+}
+const exhaustedAny = (st, n) => warsOf(st, n.id).some(w => (w.a === n.id ? w.upA + w.lossA : w.upB + w.lossB) > CONFIG.war.hurtShare * n.pop);
+// fog-safe label for the player's view of an ally
+function reliabilityLabel(world, st, c) {
+  const v = viewOf(c); if (!v || !v.personality) return 'Uncertain';
+  const p = reliability(world, st, { ...c, personality: v.personality }, st.nations[st.player], null, true);
+  return p >= 0.65 ? 'Reliable' : p >= 0.4 ? 'Uncertain' : 'Doubtful';
+}
+// a war has started (att declared on def): call the allies of both sides
+function callAllies(world, st, att, def, w) {
+  const calls = [], gid = w.group || (w.group = (st.groupSeq = (st.groupSeq || 0) + 1));
+  const ask = (friend, enemy, al) => {
+    const c = st.nations[allyOf(al, friend.id)]; if (!c || !c.alive || c.id === enemy.id) return;
+    if (allianceBetween(st, c.id, enemy.id)) return; // allied to both: it stays out
+    const ex = warBetween(st, c.id, enemy.id); if (ex) { ex.group = ex.group || gid; return; }
+    const defensive = friend.id === def.id;
+    st.stats.calls = (st.stats.calls || 0) + 1;
+    if (c.id === st.player) { st.pending.push({ type: 'call', from: friend.id, enemy: enemy.id, al: al.id, defensive }); calls.push({ id: c.id, ans: 'asked' }); return; }
+    if (!c.isolated && rnd(st) < reliability(world, st, c, friend, enemy, defensive)) {
+      st.stats.callsHonoured = (st.stats.callsHonoured || 0) + 1;
+      declareWar(world, st, c, enemy, 'ally', { friend, group: gid }); calls.push({ id: c.id, ans: 'yes' });
+    } else { endAlliance(st, al, 'abandoned', c); calls.push({ id: c.id, ans: 'no' }); }
+  };
+  for (const al of alliancesOf(st, def.id).slice()) ask(def, att, al);
+  for (const al of alliancesOf(st, att.id).slice()) if (al.type === 'full') ask(att, def, al);
+  if (calls.length) w.calls = calls;
+  if (calls.length && att.id === st.player) {
+    const t = `Allies called: ${calls.map(x => `${st.nations[x.id].name} ${x.ans === 'yes' ? 'honoured the alliance' : 'refused'}`).join(', ')}.`;
+    st.answer = st.answer ? st.answer + ' ' + t : t;
+  }
+}
+// the player's answer to a call to arms (no action used)
+function answerCall(world, st, p, honour) {
+  const me = st.nations[st.player], friend = st.nations[p.from], enemy = st.nations[p.enemy], al = (st.alliances || []).find(x => x.id === p.al);
+  if (!me || !friend || !enemy || !al || !enemy.alive || !friend.alive || !warBetween(st, friend.id, enemy.id)) return false;
+  const w0 = warBetween(st, friend.id, enemy.id), mine = w0.calls && w0.calls.find(x => x.id === me.id);
+  if (honour) { if (!warBetween(st, me.id, enemy.id)) declareWar(world, st, me, enemy, 'ally', { friend, group: w0.group }); st.stats.callsHonoured = (st.stats.callsHonoured || 0) + 1; if (mine) mine.ans = 'yes'; }
+  else { endAlliance(st, al, 'abandoned', me); if (mine) mine.ans = 'no'; }
+  return true;
+}
+// a separate peace while an ally still fights the same enemy: a small betrayal of that ally
+function separatePeace(st, w) {
+  if (st._coalitionPeace) return;
+  const C = CONFIG.alliance;
+  for (const [x, z] of [[w.a, w.b], [w.b, w.a]]) { const X = st.nations[x]; if (!X || !X.alive) continue;
+    for (const al of alliancesOf(st, x)) { const y = allyOf(al, x), Y = st.nations[y];
+      if (!Y || !Y.alive || y === z || !warBetween(st, y, z)) continue;
+      addRel(st, y, x, -C.separateRep); addRep(X, -C.separateRepWorld); st.stats.separatePeace = (st.stats.separatePeace || 0) + 1;
+      logEvent(st, `${who(st, X, 1)} made a separate peace with ${who(st, st.nations[z])}, leaving ${y === st.player ? 'you' : Y.tribeName} to fight on.`, 'war', [x, y, z]); } }
+}
+function concludeAlliance(world, st, neg) {
+  const me = st.nations[neg.me], o = st.nations[neg.o], n = neg.round, rounds = `${n} round${n === 1 ? '' : 's'}`;
+  keepTalk(st, neg);
+  if (neg.status === 'agreed' && neg.ai && o && o.alive && !allianceBlock(st, o, me)) {
+    const t = neg.ai; formAlliance(world, st, me, o, t, null);
+    const tx = `🤝 ${n ? `After ${rounds} you and ${o.tribeName}` : `You and ${o.tribeName}`} agreed ${allianceTermsText(st, t, me.id)}.`; logEvent(st, tx, 'ally', [me.id, o.id], true); return tx;
+  }
+  setCool(st, 'l', me.id, o.id); if (neg.byAI) setCool(st, 'l', o.id, me.id);
+  const tx = neg.status === 'abandoned' ? `You broke off alliance talks with ${o.tribeName} after ${rounds}.` : `Alliance talks with ${o.tribeName} failed after ${rounds}${neg.reason ? `: ${neg.reason.text}` : ''}.`;
+  logEvent(st, tx, 'ally', [me.id, o.id]); return tx;
+}
+// once a turn: alliances expire; AI nations threatened by the same power ally; aggressive powers seek Full partners
+function allianceTurn(world, st) {
+  const C = CONFIG.alliance;
+  for (const al of (st.alliances || []).slice()) {
+    const A = st.nations[al.a], B = st.nations[al.b];
+    if (!A || !B || !A.alive || !B.alive) { endAlliance(st, al, 'gone'); continue; }
+    if (al.until != null && st.turn >= al.until) { endAlliance(st, al, 'expired'); continue; }
+    for (const [x, y] of [[A, B], [B, A]]) if (x.id !== st.player && opinion(st, x.id, y.id) < C.leaveOpinion && rnd(st) < C.leaveChance) { leaveAlliance(st, al, x); break; }
+  }
+  const free = n => n && n.alive && !n.isolated && alliancesOf(st, n.id).length < C.max;
+  const ok = (o, m, t) => !allianceBlock(st, o, m) && !allianceBlock(st, m, o) && allianceWant(world, st, o, m, t) >= C.need && allianceWant(world, st, m, o, t) >= C.need;
+  // a common threat: nations alarmed by the same power band together (the player only by offer)
+  const A0 = st.alarm || {}, subjects = new Set(); for (const o in A0) for (const x in A0[o]) if (A0[o][x] >= CONFIG.alarm.pactAt) subjects.add(+x);
+  let offered = false;
+  for (const x of subjects) {
+    const X = st.nations[x]; if (!X || !X.alive) continue;
+    const wary = aliveNations(st).filter(o => o.id !== x && !o.isolated && alarmOf(st, o.id, x) >= CONFIG.alarm.pactAt).sort((p, q) => alarmOf(st, q.id, x) - alarmOf(st, p.id, x));
+    for (const o of wary) { if (o.id === st.player || !free(o) || rnd(st) >= C.formChance) continue;
+      const t = { type: 'defensive', dur: C.aiDur };
+      const mate = wary.find(m => m.id !== o.id && m.id !== st.player && free(m) && !warBetween(st, m.id, o.id) && (hasEmbassy(st, o.id, m.id) || hasEmbassy(st, m.id, o.id) || reaches(world, st, o.id, m.id, 'war') || (reaches(world, st, o.id, x, 'war') && reaches(world, st, m.id, x, 'war'))) && ok(o, m, t)); // neighbours, or both bordering the threat
+      if (mate) { formAlliance(world, st, o, mate, t, x); break; }
+      const P = st.player != null && st.nations[st.player];
+      if (!offered && P && P.alive && !st.playerFallen && P.id !== x && free(P) && hasEmbassy(st, o.id, P.id) && !cooling(st, 'l', o.id, P.id) && allianceWant(world, st, o, P, t) >= C.need + C.offerMargin && !allianceBlock(st, o, P) && rnd(st) < C.offerPlayerChance) {
+        offered = true; setCool(st, 'l', o.id, P.id); st.pending.push({ type: 'alliance', from: o.id, terms: t }); }
+    }
+  }
+  // a strong aggressive neighbour: the smaller nations around it look for a defensive partner
+  for (const o of aliveNations(st)) {
+    if (o.id === st.player || o.personality === 'aggressive' || !free(o) || rnd(st) >= C.bullyFormChance) continue;
+    const near = targetsOf(world, st, o.id).map(tg => tg.kind === 'nation' && st.nations[tg.id]).filter(Boolean);
+    const X = near.find(x => x.personality === 'aggressive' && strengthRatio(x, o) > C.bullyRatio); if (!X) continue;
+    const t = { type: 'defensive', dur: C.aiDur };
+    const m = near.find(m => m.id !== X.id && m.id !== st.player && free(m) && !warBetween(st, m.id, o.id) && ok(o, m, t));
+    if (m) formAlliance(world, st, o, m, t, X.id);
+  }
+  // aggressive powers court strong partners for Full alliances (they may drag them into their wars)
+  for (const o of aliveNations(st)) {
+    if (o.id === st.player || o.personality !== 'aggressive' || !free(o) || rnd(st) >= C.fullChance) continue;
+    const t = { type: 'full', dur: C.aiDur };
+    const m = targetsOf(world, st, o.id).map(tg => tg.kind === 'nation' && st.nations[tg.id]).filter(Boolean)
+      .find(m => m.id !== st.player && free(m) && !warBetween(st, m.id, o.id) && baseStrength(m, 'attack') >= C.fullPartnerRatio * baseStrength(o, 'attack') && ok(o, m, t));
+    if (m) formAlliance(world, st, o, m, t, null);
+  }
+}
+// nations allied against x (for the alarm panel: "alliance against you")
+const pactsAgainst = (st, id) => { const g = (st.alliances || []).filter(al => al.vs === id); if (!g.length) return [];
+  return [{ members: [...new Set(g.flatMap(al => [al.a, al.b]))], start: Math.min(...g.map(al => al.start)) }]; };
 
 // ---- AI -----------------------------------------------------------------------------
 // free action before an AI's turn: drop routes it cannot keep supplied, or that feed others while it starves
@@ -2655,7 +2979,7 @@ function aiChoose(world, st, n, proposalsLeft) {
         const sp = isP ? Math.max(1, Math.floor(prodOf(o, get) / 3)) : spareOf(st, o, get); if (sp < 1) continue; // the player's spare is a guess
         const qget = Math.min(sp, cat ? Math.max(1, Math.ceil(-groupBalance(st, n, cat))) : Math.max(1, Math.floor(sp / 2)));
         for (const give of Object.keys(n.resources)) {
-          if (give === get || (cat && catOf(give) === cat) || cooling(st, 'r', n.id, o.id, give)) continue;
+          if (give === get || (cat && catOf(give) === cat) || cooling(st, 'r', n.id, o.id, give) || goodsClash(st, n.id, give, o.id, get)) continue;
           const spg = spareOf(st, n, give); if (spg < 1) continue;
           let qq = qget, qg = Math.min(spg, Math.max(1, Math.ceil(qq * rv(get) * askFactor(st, o, n) / rv(give) * 1.05)));
           // keep the deal within both sides' value bands: o will not give far more than it gets, nor will n
@@ -2820,7 +3144,7 @@ function finishTurn(world, st, rec) {
     acted.add(id); for (let k = before; k < st.nextId; k++) acted.add(k); // a merged nation has used its action
   }
   const seasons = () => {
-    diplomacyTurn(world, st);
+    diplomacyTurn(world, st); allianceTurn(world, st);
     economyTurn(world, st);
     studyTurn(world, st);
     for (const n of aliveNations(st)) {
@@ -2849,6 +3173,14 @@ function resolveProposal(world, st, p, accept, neg) {
   const a = st.nations[p.from], me = st.nations[st.player];
   if (!a || !a.alive || !me || !me.alive) return false;
   if (p.type === 'war' || p.type === 'caught') return true;
+  if (p.type === 'call') return answerCall(world, st, p, !!accept);
+  if (p.type === 'alliance') {
+    if (allianceBlock(st, a, me)) return false;
+    if (neg) { st.answer = concludeAlliance(world, st, neg); return true; }
+    if (accept) { const n0 = startAllianceTalks(world, st, me, a, p.terms); n0.status = 'agreed'; concludeAlliance(world, st, n0); }
+    else { setCool(st, 'l', a.id, me.id); logEvent(st, `You declined an alliance offered by ${a.tribeName}.`, 'ally', [me.id, a.id]); }
+    return true;
+  }
   if (p.type === 'peace') {
     const w = warBetween(st, a.id, me.id); if (!w || w.end != null) return false;
     if (neg) { st.answer = concludePeace(world, st, neg); return true; }
@@ -2860,7 +3192,7 @@ function resolveProposal(world, st, p, accept, neg) {
   if (!(p.type === 'ally' ? reaches(world, st, a.id, me.id, 'war') || reaches(world, st, me.id, a.id, 'war') : routeOk(world, st, a.id, me.id) || routeBetween(st, a.id, me.id))) return false;
   if (!accept) { setCool(st, p.type === 'ally' ? 'a' : 'r', a.id, me.id, p.type === 'ally' ? null : p.give); logEvent(st, `You declined ${p.type === 'ally' ? 'a union' : 'a trade route'} offered by ${a.tribeName}.`, p.type === 'ally' ? 'ally' : 'trade', [me.id, a.id]); return true; }
   if (p.type === 'route' || p.type === 'trade') {
-    if (!routeOk(world, st, a.id, me.id) || qtyOf(me, p.get) < 1) return false;
+    if (!routeOk(world, st, a.id, me.id) || qtyOf(me, p.get) < 1 || goodsClash(st, me.id, p.get, a.id, p.give)) return false;
     openRoute(st, a, me, p.give, p.qg || 1, p.get, p.qget || 1); return true;
   }
   if (me.isolated) return false;
@@ -2892,14 +3224,20 @@ const capitalOf = n => n.territories.reduce((b, t) => S.world.territories[t].are
 const playerNation = () => G() && G().player != null ? G().nations[G().player] : null;
 const fogged = n => n && G() && isFogged(G(), n);
 
+const relayoutSoon = () => { clearTimeout(S.lyT); S.lyT = setTimeout(() => typeof layout === 'function' && layout(), 60); };
 function layout() {
   const w = S.world; if (!w) return;
-  const r = wrap.getBoundingClientRect();
+  // measure the space the map may take with no canvas in the way, then pin the wrapper to the canvas so the map can
+  // never spill out of its box (over the header above or the tools below; iPad Safari, scrolled)
+  wrap.style.minHeight = ''; wrap.style.height = '';
   const narrow = innerWidth <= 900;
-  const s = Math.min(r.width / w.width, (narrow ? Infinity : r.height) / w.height);
+  if (!narrow) { cv.style.height = '0px'; }
+  const r = wrap.getBoundingClientRect();
+  const s = Math.min(r.width / w.width, (narrow ? Infinity : Math.min(Math.max(r.height, innerHeight * 0.45), innerHeight * 0.9)) / w.height); // never a postage stamp: the page scrolls instead
   S.cw = Math.max(50, Math.floor(w.width * s)); S.ch = Math.max(30, Math.floor(w.height * s));
   S.dpr = Math.min(2, window.devicePixelRatio || 1);
   cv.style.width = S.cw + 'px'; cv.style.height = S.ch + 'px';
+  if (!narrow) wrap.style.minHeight = S.ch + 'px';
   cv.width = Math.round(S.cw * S.dpr); cv.height = Math.round(S.ch * S.dpr);
   S.scale = cv.width / w.width;
   S.baseSig = ''; S.bc = null;
@@ -3259,7 +3597,7 @@ const sw = c => `<span class="sw" style="background:${c}"></span>`;
 const rb = id => { const R = RESOURCE_BY_ID[id]; return `<span class="rb c-${R.category}">${R.code}</span>`; };
 function trendOf(n) { return n.prevPop > 0 ? (n.pop - n.prevPop) / n.prevPop : 0; }
 const fmtTrend = r => `<span class="${r >= 0 ? 'up' : 'down'}">${r >= 0 ? '▲ +' : '▼ '}${(r * 100).toFixed(1)}%</span>`;
-const ACT_NAMES = { learn: 'Learn', trade: 'Trade', attack: 'Attack', war: 'Declare war', peace: 'Offer peace', embassy: 'Diplomacy', spy: 'Spy', ally: 'Ally', isolate: 'Isolate', pass: 'Pass', resume: 'Resume hostilities', talks: 'Talks' };
+const ACT_NAMES = { learn: 'Learn', trade: 'Trade', attack: 'Attack', war: 'Declare war', peace: 'Offer peace', embassy: 'Diplomacy', spy: 'Spy', ally: 'Unite', alliance: 'Alliance', isolate: 'Isolate', pass: 'Pass', resume: 'Resume hostilities', talks: 'Talks' };
 
 // What the player can see of a nation: everything for self or via embassy, otherwise the known facts.
 function viewOf(n) {
@@ -3307,7 +3645,9 @@ function warItem(w) {
   if (mine) { const me = g.nations[pl]; cost = `<div class="warcost">This war costs you about ${fmtPop(me.pop * upkeepRate(me))} people per turn${w.a === pl ? ` · you may take land at +${CONFIG.conquestWarScore}` : ''}.</div>`; }
   const arm = inArmistice(w) ? `<span class="wterms">🏳 Armistice: ${w.armistice.until - g.turn} turn${w.armistice.until - g.turn === 1 ? '' : 's'} left, then peace${mine && !S.play ? '' : ''}</span>${mine && !S.play && !g.playerFallen ? `<button type="button" class="sm" data-resume="${w.a === pl ? w.b : w.a}">Resume hostilities</button>` : ''}` : '';
   const cool = mine && w.talksCool > g.turn ? `<span class="wterms">No new peace talks until turn ${w.talksCool}</span>` : '';
-  return `<li${mine ? ' class="mine"' : ''}><b>${nm(A)}</b> vs <b>${nm(B)}</b>: ${score}${bar || '<br>'}<small>since turn ${w.start} · ${meta}</small>${arm}${cool}${cost}</li>`;
+  const calls = w.calls && w.calls.length ? `<span class="wterms">🤝 Allies called: ${w.calls.map(x => `${x.id === pl ? 'you' : esc(g.nations[x.id] ? g.nations[x.id].name : '?')} ${x.ans === 'yes' ? 'honoured' : x.ans === 'no' ? 'refused' : 'deciding'}`).join(', ')}</span>` : '';
+  const nom = w.nominal ? '<span class="wterms">At war in name only (no way to reach the enemy)</span>' : '';
+  return `<li${mine ? ' class="mine"' : ''}><b>${nm(A)}</b> vs <b>${nm(B)}</b>: ${score}${bar || '<br>'}<small>since turn ${w.start} · ${meta}</small>${arm}${cool}${calls}${nom}${cost}</li>`;
 }
 // peace terms still running that the player may see: tribute, non-aggression pacts
 function treatyLines(g) {
@@ -3323,6 +3663,38 @@ function bindResume(el) {
     modal(`<h2>Resume hostilities?</h2><p>End the armistice with <b>${esc(o.name)}</b> and take up the war again. Everyone will know. This uses your turn.</p>`, [['Keep the armistice', false], ['Resume hostilities', true]], ok => { if (ok) playTurn({ type: 'resume', target: t }); });
   });
 }
+// alliances are public news; subsidies only with an embassy or as a party
+function alliesLine(n) {
+  const g = G(); if (n.id === g.player) return '';
+  const als = alliancesOf(g, n.id); if (!als.length) return '';
+  return `<p class="sub">🤝 Allies: ${als.map(al => { const o = g.nations[allyOf(al, n.id)]; return o ? `${o.id === g.player ? '<b>you</b>' : esc(o.name)} (${al.type})` : ''; }).filter(Boolean).join(', ')}</p>`;
+}
+function alliancesHtml(g, me) {
+  const als = alliancesOf(g, me.id), C = CONFIG.alliance; if (!als.length) return '';
+  return `<h3>Alliances · ${als.length}/${C.max}</h3><ul class="wars allies">${als.map(al => { const o = g.nations[allyOf(al, me.id)]; if (!o) return '';
+    const left = al.until == null ? 'open-ended' : `${al.until - g.turn} turn${al.until - g.turn === 1 ? '' : 's'} left`, sub = al.sub ? ` · subsidy ${esc(resQty(al.sub.q, al.sub.id))}/turn ${al.sub.from === me.id ? 'from you' : 'to you'}` : '';
+    return `<li>${sw(o.color)}<b>${esc(o.name)}</b> · ${al.type} · ${left}${sub}<br><small>Reliability: <b>${reliabilityLabel(S.world, g, o)}</b></small>${S.play ? '' : ` <button type="button" class="sm" data-leave="${al.id}">Leave</button>`}</li>`; }).join('')}</ul>`;
+}
+function coalitionHtml(g) {
+  const groups = {}; for (const w of activeWars(g)) if (w.group != null) (groups[w.group] || (groups[w.group] = [])).push(w);
+  const out = [], nm = id => id === g.player ? 'you' : g.nations[id] ? esc(g.nations[id].name) : '?';
+  for (const gid in groups) { const ws = groups[gid]; if (ws.length < 2) continue;
+    const side = new Map([[ws[0].a, 0], [ws[0].b, 1]]);
+    for (let k = 0; k < ws.length; k++) for (const w of ws) { if (side.has(w.a) && !side.has(w.b)) side.set(w.b, 1 - side.get(w.a)); else if (side.has(w.b) && !side.has(w.a)) side.set(w.a, 1 - side.get(w.b)); }
+    const S0 = [...side].filter(x => x[1] === 0).map(x => x[0]), S1 = [...side].filter(x => x[1] === 1).map(x => x[0]);
+    const [L, R] = S1.includes(g.player) ? [S1, S0] : [S0, S1];
+    L.sort((p0, q0) => (q0 === g.player) - (p0 === g.player));
+    out.push(`<li class="coal${L.includes(g.player) ? ' mine' : ''}">⚔ Coalition: <b>${L.map(nm).join(' + ')}</b> vs <b>${R.map(nm).join(' + ')}</b> <small>${ws.length} wars</small></li>`); }
+  return out.length ? `<ul class="wars">${out.join('')}</ul>` : '';
+}
+function bindLeave(el) {
+  el.querySelectorAll('[data-leave]').forEach(b => b.onclick = () => {
+    const g = G(), me = playerNation(), al = (g.alliances || []).find(x => x.id === +b.dataset.leave); if (!al || S.play) return; const o = g.nations[allyOf(al, me.id)];
+    const free = al.until != null && g.turn >= al.until;
+    modal(`<h2>Leave the alliance?</h2><p>End your ${al.type} alliance with <b>${esc(o.name)}</b>. It does not use your turn.${free ? '' : ` Leaving early costs ${CONFIG.alliance.leaveRep} reputation, and ${esc(o.tribeName)} will remember it.`}</p>`, [['Stay', false], ['Leave the alliance', true]],
+      ok => { if (ok) { leaveAlliance(g, al, me); save(); renderAll(); } });
+  });
+}
 function warLine(n) {
   const ws = warsOf(G(), n.id); if (!ws.length) return '';
   return `<h3>At war</h3><ul class="wars">${ws.map(warItem).join('')}</ul>`;
@@ -3333,7 +3705,7 @@ function nationCard(n, opts = {}) {
   const head = `<h2>${isMe ? CROWN : ''}${sw(n.color)}${esc(n.name)}</h2>`;
   const sub = [v.tribeName ? esc(capFirst(v.tribeName)) : null, isMe && n.formerly ? 'formerly ' + esc(n.formerly) : null, terr,
     !isMe && v.personality ? esc(v.personality) + (v.live ? '' : asOf(v, 'personality')) : null, n.isolated ? '<b>isolated</b>' : null].filter(Boolean).join(' · ');
-  if (v.level === 'unknown') return `${head}<p class="sub">${sub}</p><p class="lvl">Unknown — interact to learn more.${n.isolated ? ' They are isolated and hidden from everyone.' : ''}</p>${warLine(n)}${isMe ? '' : embassyLines(n) + theyKnowLine(n)}`;
+  if (v.level === 'unknown') return `${head}<p class="sub">${sub}</p><p class="lvl">Unknown — interact to learn more.${n.isolated ? ' They are isolated and hidden from everyone.' : ''}</p>${warLine(n)}${alliesLine(n)}${isMe ? '' : embassyLines(n) + theyKnowLine(n)}`;
   const lvl = v.level === 'embassy' ? '<p class="lvl live">Live report from your embassy.</p>' : v.level === 'facts' ? `<p class="lvl">Known facts only, last updated turn ${v.asOf}. Everything else is unknown.${n.isolated ? ' They are isolated.' : ''}</p>` : '';
   const nd = viewNeeds(v);
   const ids = v.resources ? Object.keys(v.resources).filter(id => v.resources[id] > 0).sort((a, b) => CAT_ORDER[RESOURCE_BY_ID[a].category] - CAT_ORDER[RESOURCE_BY_ID[b].category]) : null;
@@ -3346,7 +3718,7 @@ function nationCard(n, opts = {}) {
     <div class="big"><div><strong>${v.pop != null ? fmtPop(v.pop) : '?'}</strong>population${asOf(v, 'pop')}</div>${v.live ? `<div><strong>${fmtTrend(trendOf(n))}</strong>last turn</div>` : ''}<div><strong>${wealth}</strong>wealth</div></div>
     <div class="need">${needPill('Survive', nd.survive, true)}${needPill('Enjoy', nd.enjoy)}${needPill('Thrive', nd.thrive)}${asOf(v, 'needs')}</div>
     <p class="sub tal">${v.talents ? `Talent${v.talents.length > 1 ? 's' : ''}: ${v.talents.map(t => `<b>${esc(TALENT_BY_ID[t].name)}</b>${TALENT_BY_ID[t].art ? ' (art)' : ''}`).join(', ')}${asOf(v, 'talents')}` : 'Talents: unknown'}</p>
-    ${res}${warLine(n)}${isMe ? '' : embassyLines(n) + theyKnowLine(n)}`;
+    ${res}${warLine(n)}${alliesLine(n)}${isMe ? '' : embassyLines(n) + theyKnowLine(n)}`;
 }
 // landlocked perks (geography is public)
 const llChip = n => n.inland ? `<p class="sub"><span class="chip ll" title="No coast: caravans carry trade and embassies two lands away; defending armies are ${Math.round((CONFIG.landlocked.defend - 1) * 100)}% stronger; cannot be attacked from the sea">⛰ Landlocked: caravans, natural defence</span></p>` : '';
@@ -3354,15 +3726,16 @@ const llChip = n => n.inland ? `<p class="sub"><span class="chip ll" title="No c
 function quickActions(n) {
   const g = G(), me = playerNation(); if (!me || !me.alive || g.playerFallen || n.id === me.id) return '';
   const key = 'n:' + n.id;
-  const btns = ['trade', 'war', 'attack', 'peace', 'embassy', 'spy', 'ally'].map(type => {
+  const btns = ['trade', 'war', 'attack', 'peace', 'embassy', 'spy', 'alliance', 'ally'].map(type => {
     const ok = !S.play && (!me.isolated || (type === 'attack' && canRetaliate(g, me.id, n.id))) && validTargets(S.world, g, me.id, type).some(t => t.key === key);
     let why = '';
     if (!ok) why = me.isolated ? 'you are isolated' : n.isolated && type !== 'attack' ? 'they are isolated'
       : type === 'attack' && !warBetween(g, me.id, n.id) ? 'declare war first' : type === 'peace' ? (() => { const w = warBetween(g, me.id, n.id); return !w ? 'not at war' : inArmistice(w) ? 'armistice' : 'talks on hold'; })() : type === 'war' && warBetween(g, me.id, n.id) ? 'already at war'
       : (type === 'trade' || type === 'embassy' || type === 'ally') && warBetween(g, me.id, n.id) ? 'at war'
-      : type === 'trade' && routeBetween(g, me.id, n.id) ? 'route open' : type === 'trade' && (routesOf(g, me.id).length >= CONFIG.routes.max || routesOf(g, n.id).length >= CONFIG.routes.max) ? 'route limit'
-      : type === 'ally' && !hasEmbassy(g, me.id, n.id) ? 'needs an embassy' : type === 'embassy' && hasEmbassy(g, me.id, n.id) ? 'already open' : 'out of reach';
-    return `<button type="button" data-quick="${type}" data-key="${key}"${ok ? '' : ' disabled'} title="${why}">${ACT_NAMES[type]}${why ? `<small>${why}</small>` : ''}</button>`;
+      : type === 'trade' && pairFull(g, me.id, n.id) ? `${CONFIG.routes.perPartner} routes open` : type === 'trade' && (routesOf(g, me.id).length >= CONFIG.routes.max || routesOf(g, n.id).length >= CONFIG.routes.max) ? 'route limit'
+      : type === 'alliance' && allianceBetween(g, me.id, n.id) ? 'allied' : type === 'alliance' && alliancesOf(g, me.id).length >= CONFIG.alliance.max ? `${CONFIG.alliance.max} alliances` : type === 'alliance' && warBetween(g, me.id, n.id) ? 'at war'
+      : (type === 'ally' || type === 'alliance') && !hasEmbassy(g, me.id, n.id) ? 'needs an embassy' : type === 'embassy' && hasEmbassy(g, me.id, n.id) ? 'already open' : 'out of reach';
+    return `<button type="button" data-quick="${type}" data-key="${key}"${ok ? '' : disAttr(S.play ? 'Wait for the other tribes to finish.' : capFirst(why) + '.')}>${ACT_NAMES[type]}${why ? `<small>${why}</small>` : ''}</button>`;
   });
   return `<h3>Actions with ${esc(n.name)}</h3><div class="qa">${btns.filter(b => !b.includes('data-quick="peace"') || warBetween(g, me.id, n.id)).join('')}</div>`;
 }
@@ -3387,19 +3760,19 @@ function renderMe() {
   const rep = Math.round(me.rep || 0);
   el.innerHTML = `<div class="card mine">${nationCard(me, { noRes: true })}
     <p class="sub rep">Reputation: <b class="${rep >= 25 ? 'up' : rep <= -25 ? 'down' : ''}">${rep > 0 ? '+' : ''}${rep} · ${repLabel(rep)}</b> <small>how other nations see you</small></p>
-    ${advisorHtml(g, me)}${alarmHtml(g, me)}${growthHtml(g, me)}${studyHtml(g, me)}
+    ${advisorHtml(g, me)}${alarmHtml(g, me)}${alliancesHtml(g, me)}${growthHtml(g, me)}${studyHtml(g, me)}
     ${economyHtml(g, me)}
     <p class="sub emb">Your embassies: ${out.length ? out.map(x => esc(x.name)).join(', ') : 'none'} · Embassies with you: ${inn.length ? inn.map(x => esc(x.name)).join(', ') : 'none'}</p></div>`;
   el.querySelectorAll('[data-cancel]').forEach(b => b.onclick = () => cancelMyRoute(+b.dataset.cancel));
   if ($('advisor')) $('advisor').onclick = () => { useDeal(S.advice); $('act').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
   el.querySelectorAll('[data-abandon]').forEach(b => b.onclick = () => modal(`<h2>Abandon your study?</h2><p>All progress on ${esc(TALENT_BY_ID[me.study.talent].name)} is lost. It does not use your turn.</p>`, [['Keep studying', false], ['Abandon', true]], ok => { if (ok) { abandonStudy(S.game, S.game.nations[S.game.player]); save(); renderAll(); } }));
-  bindResume(el);
+  bindResume(el); bindLeave(el);
 }
 function alarmHtml(g, me) {
   const al = maxAlarmToward(g, me.id), lab = alarmLabel(al), pk = pactsAgainst(g, me.id);
   const cls = lab === 'Calm' ? 'up' : lab === 'Uneasy' ? '' : 'down';
-  return `<p class="sub rep">Neighbours' alarm: <b class="${cls}">${lab}</b> <small>${lab === 'Calm' ? 'no one fears you' : 'conquests and betrayals make neighbours wary: fewer routes and unions, pacts against you'}</small></p>
-    ${pk.map(x => `<p class="runout">🛡 Defensive pact against you: ${esc(listAnd(pactName(g, x.members)))} (since turn ${x.start}). Attack one and all of them join the war.</p>`).join('')}`;
+  return `<p class="sub rep">Neighbours' alarm: <b class="${cls}">${lab}</b> <small>${lab === 'Calm' ? 'no one fears you' : 'conquests and betrayals make neighbours wary: fewer routes and unions, alliances against you'}</small></p>
+    ${pk.map(x => `<p class="runout">🛡 Allied against you: ${esc(listAnd(pactName(g, x.members)))} (since turn ${x.start}). Attack one and its allies are called to arms.</p>`).join('')}`;
 }
 function growthHtml(g, me) {
   const gs = growthSummary(g, me);
@@ -3454,7 +3827,7 @@ function renderActions() {
   const me = g.nations[g.player], fallen = g.playerFallen || !me || !me.alive;
   if (fallen) { el.innerHTML = `<button class="pri wide" id="end" type="button">Watch turn ${g.turn}</button>`; $('end').onclick = () => playTurn({ type: 'pass' }); return; }
   const c = S.choice || { type: null };
-  const acts = ['trade', 'war', 'attack', 'embassy', 'spy', 'ally', 'peace', 'learn', 'isolate', 'pass'];
+  const acts = ['trade', 'war', 'attack', 'embassy', 'spy', 'alliance', 'ally', 'peace', 'learn', 'isolate', 'pass'];
   if (S.play) { // the other tribes are acting: everything waits until playback ends
     el.innerHTML = `<h3>Turn ${S.game.turn - 1} · the other tribes are acting</h3><div class="acts">${acts.map(k => `<button type="button" data-act="${k}" disabled>${ACT_NAMES[k]}</button>`).join('')}</div><button class="pri wide" id="end" type="button" disabled>Wait for the other tribes…</button>`;
     return;
@@ -3472,7 +3845,7 @@ function renderActions() {
       const label = o ? o.name : 'Ruins of ' + S.world.territories[t.id].name, col = o ? o.color : RUIN_COLOR;
       const extra = [c.type === 'embassy' ? embassyCost(me, o).cost.toLocaleString('en') + ' people' : c.type === 'spy' ? spyCost(me, o).toLocaleString('en') + ' people' : '', t.how || ''].filter(Boolean).join(' · ');
       return `<button class="chip${on ? ' on' : ''}" type="button" data-tgt="${t.key}">${sw(col)}${esc(label)}${extra ? ` <small>${extra}</small>` : ''}</button>`;
-    }).join('') || `<span class="none">${c.type === 'ally' ? 'No nation you have an embassy with is adjacent. Open an embassy first (Diplomacy).' : c.type === 'attack' ? 'You are not at war with any neighbour. Declare war first.' : 'No valid targets'}</span>`}</div>`;
+    }).join('') || `<span class="none">${c.type === 'alliance' ? 'You need an embassy with a nation at peace with you (Diplomacy), and room for an alliance.' : c.type === 'ally' ? 'No nation you have an embassy with is adjacent. Open an embassy first (Diplomacy).' : c.type === 'attack' ? 'You are not at war with any neighbour. Declare war first.' : 'No valid targets'}</span>`}</div>`;
     if (c.type === 'trade') detail += blockedTradeHtml(g, me);
     if (c.target) detail += actionDetail(me, c);
   } else if (c.type === 'isolate') detail = `<p class="hint">${me.isolated ? 'Open your borders again. Others will see your lands.' : 'Close your borders: you pass every turn, others cannot see you, all embassies in your land close and every trade route ends, but you can still be attacked.'}</p>`;
@@ -3481,10 +3854,10 @@ function renderActions() {
     <div class="acts">${acts.map(k => {
       const dis = (me.isolated && k !== 'isolate' && k !== 'pass' && k !== 'learn' && !(k === 'attack' && isoStrike)) || count(k) === 0;
       const label = k === 'isolate' && me.isolated ? 'End isolation' : ACT_NAMES[k];
-      const why = !dis || me.isolated ? '' : k === 'ally' ? ' title="Needs an embassy with an adjacent nation"' : k === 'attack' ? ' title="Declare war first"' : k === 'peace' ? ' title="You are at peace"' : '';
-      return `<button type="button" data-act="${k}" class="${c.type === k ? 'on' : ''}"${dis ? ' disabled' : ''}${why}>${label}</button>`; }).join('')}</div>
+      const why = dis ? actWhy(g, me, k) : null;
+      return `<button type="button" data-act="${k}" class="${c.type === k ? 'on' : ''}"${why ? disAttr(why[1]) : ''}>${label}${why ? `<small>${esc(why[0])}</small>` : ''}</button>`; }).join('')}</div>
     ${detail}
-    <button class="pri wide" id="end" type="button"${readyAction() ? '' : ' disabled'}>${endLabel()}</button>`;
+    <button class="pri wide" id="end" type="button"${readyAction() ? '' : disAttr(endWhy())}>${endLabel()}</button>`;
   el.querySelectorAll('[data-act]').forEach(b => b.onclick = () => { if (b.dataset.act === 'learn') return openLearn(); S.choice = { type: b.dataset.act }; renderActions(); draw(); });
   if ($('learn-change')) $('learn-change').onclick = openLearn;
   const rq = $('get'), rqq = $('qget');
@@ -3497,9 +3870,9 @@ function renderActions() {
   const qv = $('qg');
   if (qv) qv.onchange = () => { S.choice.qg = +qv.value; renderActions(); };
 
-  $('end').onclick = () => { const a = readyAction(); if (!a) return; if (a.type === 'trade' || a.type === 'peace') return startPlayerTalks(); playTurn(a); };
+  $('end').onclick = () => { const a = readyAction(); if (!a) return; if (a.type === 'trade' || a.type === 'peace' || a.type === 'alliance') return startPlayerTalks(); playTurn(a); };
 }
-const TARGETED = ['trade', 'war', 'attack', 'embassy', 'spy', 'ally', 'peace'];
+const TARGETED = ['trade', 'war', 'attack', 'embassy', 'spy', 'alliance', 'ally', 'peace'];
 function embassyText(me, o) {
   const c = embassyCost(me, o), why = [c.doubled ? `doubled: ${esc(o.name)} is a great power` : '', c.halved ? 'halved by your Diplomacy talent' : ''].filter(Boolean).join('; ');
   return `Embassy in ${esc(o.name)}: costs <b>${c.cost.toLocaleString('en')} people</b>${why ? ` (${why})` : ''}.`;
@@ -3514,7 +3887,8 @@ function actionDetail(me, c) {
     if (v.pop != null) { const wc = winChance(me, { pop: v.pop, resources: v.resources || {}, talents: v.talents || [] }); est = `Win chance about <b>${Math.round(wc * 100)}%</b>${v.live ? '' : ` (based on what you knew on turn ${v.asOf})`}.`; }
     return `<p class="hint">${est} If you win, choose: raid for ${Math.round(CONFIG.raidShare * 100)}% of their stores, or conquer their land and stores for ${Math.round(CONFIG.conquestCost * 100)}% of your population. Losing costs you ${Math.round(CONFIG.battle.loserLoss * 100)}% of your people.${hasEmbassy(g, me.id, o.id) ? ' Attacking will get your embassy expelled.' : ''}</p>`;
   }
-  if (c.type === 'ally') return `<p class="hint">Propose that ${esc(g.nations[t.id].name)} and your people become one nation, sharing all resources and talents. If one side has at least twice the people, it absorbs the other and keeps its name; otherwise you unite as equals under a new name. They agree if it fills one of their needs, or if both of you are weak and threatened.</p>`;
+  if (c.type === 'alliance') return `<p class="hint">Propose a military alliance with ${esc(g.nations[t.id].name)}, negotiated in talks: Defensive (each joins when the other is attacked) or Full (also joins wars the other declares), for 10 or 20 turns or open-ended, with an optional subsidy. When a war starts, allies are called to arms; refusing ends the alliance (−${CONFIG.alliance.refuseRep} reputation). At most ${CONFIG.alliance.max} alliances.</p>`;
+  if (c.type === 'ally') return `<p class="hint">Unite: propose that ${esc(g.nations[t.id].name)} and your people become one nation, sharing all resources and talents. If one side has at least twice the people, it absorbs the other and keeps its name; otherwise you unite as equals under a new name. They agree if it fills one of their needs, or if both of you are weak and threatened.</p>`;
   if (c.type === 'war') return `<p class="hint">Declare war on ${esc(g.nations[t.id].name)}. Everyone will hear of it, embassies between you close, and both sides may attack from next turn. Every turn at war costs you about ${fmtPop(me.pop * upkeepRate(me))} people (${(upkeepRate(me) * 100).toFixed(1)}%), battle or not. You may raid after each win, but take land only once your war score reaches +${CONFIG.conquestWarScore} (usually 2–4 won battles).</p>`;
   if (c.type === 'peace') return `<p class="hint">Offer peace to ${esc(g.nations[t.id].name)}. A side that has lost more people is more willing.</p>`;
   if (c.type === 'spy') { const o = g.nations[t.id], cost = spyCost(me, o);
@@ -3587,6 +3961,42 @@ function advisorHtml(g, me) {
   const what = d.get ? `${esc(d.name)} could trade you ${esc(RESOURCE_BY_ID[d.get].name)}` : `offer ${esc(d.name)} your ${esc(RESOURCE_BY_ID[d.give].name)}`;
   return `<button type="button" class="advisor" id="advisor">💡 ${esc(d.short)}: ${what} (${d.label})</button>`;
 }
+// greyed buttons stay tappable (aria-disabled): a tap shows why in a toast instead of doing nothing
+const disAttr = why => ` aria-disabled="true" data-why="${esc(why)}" title="${esc(why)}"`;
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[aria-disabled="true"]'); if (!b) return;
+  e.preventDefault(); e.stopImmediatePropagation(); if (b.dataset.why) toast(b.dataset.why, 3500);
+}, true);
+function endWhy() {
+  const c = S.choice || {};
+  if (c.type === 'learn') return playerNation()?.study ? 'You are already studying — wait for it to finish or abandon it.' : 'Choose a talent to study first.';
+  if (c.type === 'trade' && c.target && !c.give) return 'Choose what you will send first.';
+  return 'Choose a target on the map or in the list first.';
+}
+// why an action button is greyed: [short subtitle, full sentence]
+function actWhy(g, me, k) {
+  if (me.isolated) return ['isolated', 'You are isolated — end isolation first (that uses a turn).'];
+  const W = S.world, coast = isCoastal(W, me), ship = hasTalent(me, 'shipbuilding');
+  const further = coast && !ship ? ' — learn Shipbuilding to reach further' : !hasTalent(me, 'diplomacy') ? ' — an embassy introduces you to its neighbours' : '';
+  const reach = reachOf(W, g, me.id, 'contact').filter(t => t.kind === 'nation').map(t => g.nations[t.id]).filter(o => o && o.alive);
+  const peaceful = reach.filter(o => !o.isolated && !warBetween(g, me.id, o.id));
+  switch (k) {
+    case 'trade':
+      if (!Object.keys(me.resources).length) return ['no goods', 'Trade: you produce no goods to trade.'];
+      if (routesOf(g, me.id).length >= maxRoutesOf(g, me)) return [`${CONFIG.routes.max} routes`, `Trade: you already run ${NUMW[CONFIG.routes.max]} routes — cancel one to open another.`];
+      if (!peaceful.length) return ['no one in reach', reach.length ? 'Trade: every nation you can reach is at war with you or has closed its borders.' : `Trade: no nation is in reach${further}.`];
+      if (peaceful.every(o => pairFull(g, me.id, o.id))) return ['all partners full', `Trade: you already trade with every nation you can reach${further}.`];
+      return ['partners full', `Trade: every nation you can reach already keeps as many routes as it wants${further}.`];
+    case 'embassy': return reach.length ? ['all have one', `Diplomacy: you have embassies with every nation you can reach${further}.`] : ['no one in reach', `Diplomacy: no nation is in reach${further}.`];
+    case 'war': return warsOf(g, me.id).length ? ['at war with all', 'War: you are already at war with every nation your armies can reach.'] : ['no one in reach', 'War: no nation is in reach of your armies' + (coast && !ship ? ' — across the sea you need Shipbuilding.' : '.')];
+    case 'attack': return ['declare war first', 'Attack: declare war first.'];
+    case 'peace': { const ws = warsOf(g, me.id); return !ws.length ? ['at peace', 'Offer peace: you are at peace.'] : ws.every(inArmistice) ? ['armistice', 'Offer peace: an armistice holds — wait for it or resume the war.'] : ['talks on hold', 'Offer peace: they will not talk again yet — try in a few turns.']; }
+    case 'alliance': return alliancesOf(g, me.id).length >= CONFIG.alliance.max ? [`${CONFIG.alliance.max} alliances`, `Alliance: you already have ${NUMW[CONFIG.alliance.max]} alliances — leave one first.`] : ['needs an embassy', 'Alliance: you need an embassy with a nation at peace with you.'];
+    case 'ally': return ['needs an embassy', 'Unite: you need an embassy with a neighbour you can reach.'];
+    case 'spy': return ['no one to spy on', 'Spy: there is no nation to spy on.'];
+  }
+  return ['unavailable', 'Not available now.'];
+}
 function readyAction() {
   const c = S.choice; if (!c || !c.type) return { type: 'pass' };
   if (c.type === 'pass' || c.type === 'isolate') return { type: c.type };
@@ -3597,8 +4007,8 @@ function readyAction() {
 }
 function endLabel() {
   const c = S.choice; if (!c || !c.type) return 'Pass and end turn';
-  const names = { learn: 'Start studying', trade: 'Open trade talks', attack: 'Attack', war: 'Declare war', peace: 'Open peace talks', spy: 'Send spy', ally: 'Propose union', embassy: 'Open embassy', isolate: playerNation()?.isolated ? 'End isolation' : 'Isolate', pass: 'Pass' };
-  return c.type === 'trade' || c.type === 'peace' ? names[c.type] : `${names[c.type]} and end turn`;
+  const names = { learn: 'Start studying', trade: 'Open trade talks', alliance: 'Open alliance talks', attack: 'Attack', war: 'Declare war', peace: 'Open peace talks', spy: 'Send spy', ally: 'Propose union', embassy: 'Open embassy', isolate: playerNation()?.isolated ? 'End isolation' : 'Isolate', pass: 'Pass' };
+  return c.type === 'trade' || c.type === 'peace' || c.type === 'alliance' ? names[c.type] : `${names[c.type]} and end turn`;
 }
 function chooseTarget(t) { if (!t || !S.choice) return; S.choice.target = t; S.choice.give = S.choice.get = S.choice.qg = S.choice.qget = null; renderActions(); draw(); }
 
@@ -3611,7 +4021,7 @@ function renderInfo() {
   else if (x && x.kind === 'ruin' && g.owner[x.id] < 0) {
     const me = playerNation(), can = me && me.alive && validTargets(S.world, g, me.id, 'attack').some(t => t.key === 'r:' + x.id);
     html = `<h2>${sw(RUIN_COLOR)}Ruins of ${esc(S.world.territories[x.id].name)}</h2><p class="sub">Empty land. Any neighbour can claim it with Attack at no cost.</p>
-      <div class="qa"><button type="button" data-quick="attack" data-key="r:${x.id}"${can ? '' : ' disabled'}>Claim${can ? '' : '<small>not adjacent</small>'}</button></div>`;
+      <div class="qa"><button type="button" data-quick="attack" data-key="r:${x.id}"${can ? '' : disAttr('Claim: these ruins do not border your lands.')}>Claim${can ? '' : '<small>not adjacent</small>'}</button></div>`;
   }
   el.innerHTML = html ? `<div class="card">${html}</div>` : '';
   el.querySelectorAll('[data-quick]').forEach(b => b.onclick = () => {
@@ -3638,7 +4048,7 @@ function renderBoard() {
 function renderWars() {
   const g = G(), el = $('wars'); if (!g) return;
   const ws = activeWars(g), ended = (g.wars || []).length - ws.length;
-  el.innerHTML = `<h3>World wars · ${ws.length} active${ended ? `, ${ended} ended` : ''}</h3>${ws.length ? `<ul class="wars">${ws.map(warItem).join('')}</ul>` : '<p class="none">The world is at peace.</p>'}${treatyHtml(g)}`;
+  el.innerHTML = `<h3>World wars · ${ws.length} active${ended ? `, ${ended} ended` : ''}</h3>${coalitionHtml(g)}${ws.length ? `<ul class="wars">${ws.map(warItem).join('')}</ul>` : '<p class="none">The world is at peace.</p>'}${treatyHtml(g)}`;
   bindResume(el);
 }
 // repeated identical lines on consecutive turns shown once with a counter: [{e, n, first, last}], oldest first
@@ -3661,7 +4071,32 @@ function renderHeader() {
   const g = G(); $('turn').textContent = g ? `Turn ${g.turn}` : '';
   const me = playerNation();
   $('mystat').innerHTML = me && me.alive && !g.playerFallen ? `${CROWN}<b>${esc(me.name)}</b> ${fmtPop(me.pop)} ${fmtTrend(trendOf(me))}` : '';
+  const sb = me && me.alive && !g.playerFallen ? stockStrip(g, me) : '', el = $('stockbar');
+  if (S.sbHtml !== sb) { const h0 = el.offsetHeight; S.sbHtml = sb; el.innerHTML = sb; if (el.offsetHeight !== h0) relayoutSoon(); } // the map refits only if the strip changed height
 }
+// always-visible strip of the player's stores: Food and Comforts, then each other good; tap for the breakdown
+function stockStrip(g, me) {
+  const rows = ledger(g, me), study = me.study ? (studyPayment(me, me.study.talent) || []) : [], sq = id => study.filter(x => x[0] === id).reduce((s, x) => s + x[1], 0);
+  const atWar = warsOf(g, me.id).some(w => !inArmistice(w)), tal = me.study ? TALENT_BY_ID[me.study.talent].name : '';
+  const sgn = x => (x >= 0 ? '+' : '−') + fmtQ(Math.abs(x)), low = (stock, net) => net < 0 && stock / -net <= 3;
+  const S2 = (k, v) => v ? `${k} ${sgn(v)}` : '';
+  const chips = [];
+  for (const [cat, label] of [['staple', 'Food'], ['delicacy', 'Comforts']]) {
+    const rs = rows.filter(r => r.cat === cat), stock = rs.reduce((s, r) => s + r.stock, 0), need = needOf(me, cat);
+    const st = rs.reduce((s, r) => s + sq(r.id), 0), net = groupBalance(g, me, cat) - st;
+    if (!rs.length && need <= 0) continue;
+    const prod = rs.reduce((s, r) => s + r.prod, 0), inn = rs.reduce((s, r) => s + r.inn, 0), out = rs.reduce((s, r) => s + r.out, 0);
+    const why = `${label}: ${fmtQ(stock)} stored (${rs.filter(r => r.stock >= 0.5).map(r => `${RESOURCE_BY_ID[r.id].name} ${fmtQ(r.stock)}`).join(', ') || 'none'}). Per turn: ${[S2('production', prod), S2('routes in', inn), S2('routes out', -out), S2(cat === 'staple' ? 'eating' : 'enjoyed', -need), st ? S2(`study (${tal})`, -st) : ''].filter(Boolean).join(' · ')} → ${sgn(net)}/turn.`;
+    chips.push(`<button type="button" class="${low(stock, net) ? 'low' : ''}" data-why="${esc(why)}" aria-label="${esc(why)}"><span class="grp">${label}</span> ${fmtQ(stock)} <span class="${net >= 0 ? 'up' : 'down'}">${sgn(net)}</span>${st ? '<span class="bk" title="used by your study">📖</span>' : ''}</button>`);
+  }
+  for (const r of rows.filter(r => r.cat === 'strategic' || r.cat === 'precious')) {
+    const R = RESOURCE_BY_ID[r.id], st = sq(r.id), net = r.net - st, mil = CONFIG.battle.militaryResources.includes(r.id);
+    const why = `${R.name}: ${fmtQ(r.stock)} stored. Per turn: ${[S2('production', r.prod), S2('routes in', r.inn), S2('routes out', -r.out), st ? S2(`study (${tal})`, -st) : ''].filter(Boolean).join(' · ') || 'nothing'} → ${sgn(net)}/turn.${mil ? ` Each battle uses ${CONFIG.econ.battleUse}${atWar ? ' (you are at war)' : ''}.` : ''}`;
+    chips.push(`<button type="button" class="${low(r.stock, net) || (st && r.stock < st) ? 'low' : ''}" data-why="${esc(why)}" aria-label="${esc(why)}">${rb(r.id)}${fmtQ(r.stock)} <span class="${net >= 0 ? 'up' : 'down'}">${sgn(net)}</span>${st ? '<span class="bk" title="used by your study">📖</span>' : ''}</button>`);
+  }
+  return chips.join('');
+}
+$('stockbar').addEventListener('click', e => { const b = e.target.closest('button[data-why]'); if (b) toast(b.dataset.why, 7000); });
 function renderLegend() {
   const cats = [['staple', 'Staples'], ['delicacy', 'Delicacies'], ['strategic', 'Strategic'], ['precious', 'Precious']];
   $('key').innerHTML = `<summary>Map and resource key</summary><div class="keybody">
@@ -3711,7 +4146,11 @@ function showProposals(limit = Infinity, done) {
   if (p.type === 'war') return modal(`<h2>⚔ War declared on you</h2><p><b>${who}</b> have declared war on you. They may attack from next turn. You may attack them too, or offer peace.</p>`, [['Understood', true]], next);
   if (p.type === 'caught') return modal(`<h2>You caught a spy</h2><p>You caught a spy sent by <b>${who}</b>! You may attack them this turn without declaring war${playerNation() && playerNation().isolated ? ', and without leaving isolation' : ''}.</p>`, [['Understood', true]], v => { next(v); S.choice = { type: 'attack' }; renderActions(); draw(); });
   const isRoute = p.type === 'route' || p.type === 'trade';
-  if ((isRoute && g.nations[g.player] && qtyOf(g.nations[g.player], p.get) >= 1) || p.type === 'peace') return proposalTalks(p, () => { save(); refreshMap(); renderAll(); showProposals(limit - 1, done); });
+  if (p.type === 'call') { const e = g.nations[p.enemy], al = (g.alliances || []).find(x => x.id === p.al);
+    if (!e || !al || !warBetween(g, a.id, e.id)) return showProposals(limit - 1, done);
+    return modal(`<h2>🤝 Call to arms</h2><p>Your ally <b>${esc(a.name)}</b> ${p.defensive ? `has been attacked by <b>${esc(e.name)}</b>` : `has declared war on <b>${esc(e.name)}</b> and calls on your ${al.type} alliance`}.</p><p>Honour the alliance (declare war on ${esc(e.name)}) or refuse (the alliance ends, −${CONFIG.alliance.refuseRep} reputation)? Answering does not use your turn.</p>${reaches(S.world, g, g.player, e.id, 'war') ? '' : `<p class="sub">You cannot reach ${esc(e.name)}: you would be at war in name only.</p>`}`,
+      [['Refuse', false], ['Honour the alliance', true]], next); }
+  if ((isRoute && g.nations[g.player] && qtyOf(g.nations[g.player], p.get) >= 1) || p.type === 'peace' || p.type === 'alliance') return proposalTalks(p, () => { save(); refreshMap(); renderAll(); showProposals(limit - 1, done); });
   const body = isRoute
     ? `<p><b>${who}</b> propose a trade route: they send <b>${p.qg || 1} ${esc(RESOURCE_BY_ID[p.give].name)}</b> per turn, you send <b>${p.qget || 1} ${esc(RESOURCE_BY_ID[p.get].name)}</b> per turn.</p><p class="sub">You can spare about ${spareOf(g, g.nations[g.player], p.get)} ${esc(RESOURCE_BY_ID[p.get].name)} per turn. The route runs until either side cancels or war cuts it.</p>`
     : p.type === 'peace' ? (p.forced ? `<p><b>${who}</b> are beaten (war score ${(() => { const w = warBetween(g, a.id, g.player); return w ? '+' + scoreFor(w, g.player) : ''; })()} for you) and must accept peace if you grant it. Decline to keep raiding them.</p>` : `<p><b>${who}</b> offer to end the war between you.</p>`)
@@ -3720,10 +4159,10 @@ function showProposals(limit = Infinity, done) {
 }
 function modal(html, buttons, cb) {
   const m = $('modal');
-  m.innerHTML = `<div class="dlg" role="dialog" aria-modal="true">${html}<div class="btns">${buttons.map(([l, , o], i) => `<button type="button" data-i="${i}" class="${i === buttons.length - 1 ? 'pri' : ''}"${o && o.disabled ? ' disabled' : ''}${o && o.note ? ` title="${esc(o.note)}"` : ''}>${esc(l)}${o && o.note ? `<small>${esc(o.note)}</small>` : ''}</button>`).join('')}</div></div>`;
+  m.innerHTML = `<div class="dlg" role="dialog" aria-modal="true">${html}<div class="btns">${buttons.map(([l, , o], i) => `<button type="button" data-i="${i}" class="${i === buttons.length - 1 ? 'pri' : ''}"${o && o.disabled ? disAttr(o.note || 'Not available.') : o && o.note ? ` title="${esc(o.note)}"` : ''}>${esc(l)}${o && o.note ? `<small>${esc(o.note)}</small>` : ''}</button>`).join('')}</div></div>`;
   m.hidden = false;
   m.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { m.hidden = true; m.innerHTML = ''; cb(buttons[+b.dataset.i][1]); });
-  const last = [...m.querySelectorAll('.btns button:not([disabled])')].pop(); if (last) last.focus();
+  const last = [...m.querySelectorAll('.btns button:not([disabled]):not([aria-disabled="true"])')].pop(); if (last) last.focus();
 }
 
 /* ---------------------------- negotiation sheet ---------------------------- */
@@ -3731,8 +4170,12 @@ function modal(html, buttons, cb) {
 // when the sheet closes: as the player's action (their own Trade or Offer peace) or as the answer to an AI's offer.
 // onEnd(neg) is called with the concluded talks, or onEnd(null) if the player left before the first round.
 const TALK_DURS = [0, 5, 10, 20], NAP_OPTS = [0, 5, 10, 20];
-function openTalks(neg, draft, onEnd) {
-  S.talk = { neg, draft, onEnd, fallback: false };
+// onFinal(neg) runs once, the moment the talks are decided (before the result is shown): it commits the outcome and
+// saves, so a reload of the page (iPad Safari does this when switching apps) cannot lose an agreed deal.
+// Until then nothing is saved: a reload mid-talks cancels them cleanly and no turn is used.
+function openTalks(neg, draft, onEnd, onFinal) {
+  const g = G();
+  S.talk = { neg, draft, onEnd, onFinal, fallback: false, committed: false, me0: { ...g.nations[neg.me] }, o0: { ...g.nations[neg.o] } };
   renderTalks();
 }
 function talkResOpts(ids, sel, none) {
@@ -3751,13 +4194,27 @@ function fairMeter(pos, label, sub) { // pos 0..1, 0.5 = even
   return `<div class="fair"><span class="fbar" role="img" aria-label="fairness: ${esc(label)}"><i style="left:${(p * 100).toFixed(1)}%"></i></span><small><b>${esc(label)}</b>${sub ? ' · ' + sub : ''}</small></div>`;
 }
 function renderTalks() {
-  const T = S.talk, neg = T.neg, g = G(), me = g.nations[neg.me], o = g.nations[neg.o], d = T.draft, m = $('modal');
-  const open = neg.status === 'open', peace = neg.kind === 'peace';
-  const lines = neg.log.map(l => `<li class="${l.by}">${esc(l.text)}</li>`).join('') || `<li class="sys">${peace ? 'Set your terms for peace and propose them.' : 'Set your terms and propose them.'}</li>`;
+  const T = S.talk, neg = T.neg;
+  if (neg.status !== 'open' && !T.fallback && !T.committed) { T.committed = true; if (T.onFinal) T.onFinal(neg); } // decided: commit and save now
+  const g = G(), me = g.nations[neg.me] || T.me0, o = g.nations[neg.o] || T.o0, d = T.draft, m = $('modal');
+  const open = neg.status === 'open', peace = neg.kind === 'peace', ally = neg.kind === 'alliance';
+  const lines = neg.log.map(l => `<li class="${l.by}">${esc(l.text)}</li>`).join('') || `<li class="sys">${peace ? 'Set your terms for peace and propose them.' : ally ? 'Set the terms of the alliance and propose them.' : 'Set your terms and propose them.'}</li>`;
   let terms = '', meter = '';
-  if (!peace) {
-    const myIds = Object.keys(me.resources).filter(id => me.resources[id] > 0);
-    const v = viewOf(o), theirIds = neg.live ? Object.keys(o.resources).filter(id => o.resources[id] > 0) : Object.keys(v.resources || {});
+  if (!open) { /* the result screen: no terms editor */ }
+  else if (ally) {
+    const opt = (v, sel, l) => `<option value="${v}"${String(v) === String(sel) ? ' selected' : ''}>${esc(l)}</option>`, sp = d.sub ? (d.sub.from === me.id ? 'me' : 'them') : '';
+    const ids = sp === 'me' ? Object.keys(me.resources).filter(id => me.resources[id] > 0) : Object.keys(o.resources).filter(id => o.resources[id] > 0);
+    terms = `<div class="tterms">
+      <label>Type <select id="tk-at">${opt('defensive', d.type, 'Defensive: join when either of you is attacked')}${opt('full', d.type, 'Full: also join wars either of you declares')}</select></label>
+      <label>For <select id="tk-ad">${[10, 20, 0].map(x => opt(x, d.dur || 0, x ? x + ' turns' : 'open-ended')).join('')}</select></label>
+      <label>Subsidy <select id="tk-sp">${opt('', sp, 'none')}${opt('me', sp, 'you pay')}${opt('them', sp, 'they pay')}</select>
+        ${d.sub ? `${stepper('subq', d.sub.q, 'subsidy')} <select id="tk-sr">${talkResOpts(ids, d.sub.id)}</select> per turn` : ''}</label>
+      <label><input type="checkbox" id="tk-ae"${d.emb ? ' checked' : ''}> Embassies both ways</label></div>`;
+    const v = allianceWant(S.world, g, o, me, d), N = CONFIG.alliance.need;
+    meter = fairMeter(0.5 + (v - N) / 80, v >= N + 10 ? 'keen' : v >= N ? 'interested' : v >= N - 15 ? 'reluctant' : 'unwilling', `${alliancesOf(g, o.id).length}/${CONFIG.alliance.max} alliances on their side`);
+  } else if (!peace) {
+    const used = pairGoods(g, me.id, o.id), myIds = Object.keys(me.resources).filter(id => me.resources[id] > 0 && !used.send.has(id));
+    const v = viewOf(o), theirIds = (neg.live ? Object.keys(o.resources).filter(id => o.resources[id] > 0) : Object.keys(v.resources || {})).filter(id => !used.get.has(id));
     const blind = !neg.live && !neg.ai;
     const stores = Object.keys(me.stock || {}).filter(id => stockOf(me, id) >= 1);
     terms = `<div class="tterms">
@@ -3780,7 +4237,8 @@ function renderTalks() {
         ${d.rep ? `${stepper('rq', d.rep.q, 'reparations')} <select id="tk-rr">${talkResOpts(repIds(payer('rep')), d.rep.id)}</select> once` : ''}</label>
       <label>Land <select id="tk-cede">${nmOpt('', '', 'no land changes hands')}${cedeOpts}</select></label>
       <label>No war for <select id="tk-nap">${NAP_OPTS.map(x => nmOpt(x, d.nap || 0, x ? x + ' turns' : 'no pact')).join('')}</select></label>
-      <label><input type="checkbox" id="tk-emb"${d.emb ? ' checked' : ''}> Reopen embassies</label></div>`;
+      <label><input type="checkbox" id="tk-emb"${d.emb ? ' checked' : ''}> Reopen embassies</label>
+      ${neg.coal ? `<label><input type="checkbox" id="tk-coal"${d.coalition ? ' checked' : ''}> Peace for the whole coalition (${neg.coal.n} wars end together)</label>` : ''}</div>`;
     const val = peaceValue(g, o, d);
     meter = fairMeter(0.5 + val / 300, val > 10 ? 'they gain' : val < -10 ? 'you gain' : 'even', `war score ${sc > 0 ? 'you +' + sc : sc < 0 ? esc(o.name) + ' +' + -sc : 'even'}`);
   }
@@ -3790,7 +4248,7 @@ function renderTalks() {
       : `<button type="button" class="pri" data-tk="close">${neg.byAI && neg.status !== 'agreed' && neg.round === 0 ? 'Close' : 'Continue'}</button>`)
     : `<button type="button" data-tk="walk">${neg.round || neg.byAI ? 'Walk away' : 'Cancel'}</button>${peace ? '<button type="button" data-tk="arm">Propose armistice</button>' : ''}<button type="button" data-tk="acc"${neg.ai ? '' : ' disabled'}>Accept their terms</button><button type="button" class="pri" data-tk="prop">Propose</button>`;
   m.innerHTML = `<div class="dlg sheet talks" role="dialog" aria-modal="true" aria-labelledby="tkh">
-    <h2 id="tkh">${sw(o.color)}${peace ? 'Peace talks' : 'Trade talks'} with ${esc(o.name)}</h2>
+    <h2 id="tkh">${sw(o.color)}${peace ? 'Peace talks' : ally ? 'Alliance talks' : 'Trade talks'} with ${esc(o.name)}</h2>
     <p class="sub">${esc(capFirst(o.tribeName))} · <span class="mood" title="their patience">${moodDots(neg)} ${esc(moodOf(neg))}</span> · round ${neg.round}${!peace && !neg.live ? ' · no embassy: you cannot see their goods' : ''}</p>
     <ol class="tlog" id="tk-log">${lines}</ol>
     ${done ? `<p class="tres"><b>${esc(talkOutcome(neg))}</b></p>` : terms + meter}
@@ -3801,8 +4259,8 @@ function renderTalks() {
   bindTalks();
 }
 function talkOutcome(neg) {
-  const o = G().nations[neg.o];
-  return neg.status === 'agreed' ? (neg.kind === 'peace' ? `Agreed: ${peaceTermsText(G(), neg.ai, neg.me)}.` : `Agreed: ${tradeTermsText(neg.ai)}.`)
+  const o = G().nations[neg.o] || (S.talk && S.talk.o0) || { tribeName: 'they' };
+  return neg.status === 'agreed' ? (neg.kind === 'peace' ? `Agreed: ${peaceTermsText(G(), neg.ai, neg.me)}${neg.ai.coalition ? ', for the whole coalition' : ''}.` : neg.kind === 'alliance' ? `Agreed: ${allianceTermsText(G(), neg.ai, neg.me)}.` : `Agreed: ${tradeTermsText(neg.ai)}.`)
     : neg.status === 'armistice' ? `Armistice for ${CONFIG.talks.armisticeTurns} turns.` : neg.status === 'walked' ? `${capFirst(o.tribeName)} ended the talks.`
     : neg.status === 'abandoned' ? 'You walked away.' : `No agreement${neg.reason ? ': ' + neg.reason.text : ''}.`;
 }
@@ -3816,6 +4274,7 @@ function bindTalks() {
     else if (k === 'sq') { const id = d.sweet && d.sweet.id || val('tk-sw') || Object.keys(me.stock || {}).find(x => stockOf(me, x) >= 1); if (!id) return; const q = cl((d.sweet ? d.sweet.q : 0) + dd, 0, Math.floor(stockOf(me, id))); d.sweet = q ? { id, q } : null; }
     else if (k === 'tq') d.trib.q = cl(d.trib.q + dd, 1, 99);
     else if (k === 'tt') d.trib.turns = cl(d.trib.turns + dd, 1, 30);
+    else if (k === 'subq') d.sub.q = cl(d.sub.q + dd, 1, 30);
     else if (k === 'rq') d.rep.q = cl(d.rep.q + dd, 1, d.rep.from === me.id ? Math.max(1, Math.floor(stockOf(me, d.rep.id))) : 999);
     re();
   }));
@@ -3831,16 +4290,21 @@ function bindTalks() {
   on('tk-cede', v => { if (!v) delete d.cede; else { const [f, t] = v.split(':').map(Number); d.cede = { from: f, tid: t }; } });
   on('tk-nap', v => { d.nap = +v || 0; });
   if ($('tk-emb')) $('tk-emb').onchange = () => { d.emb = $('tk-emb').checked; };
+  if ($('tk-coal')) $('tk-coal').onchange = () => { d.coalition = $('tk-coal').checked; re(); };
+  on('tk-at', v => { d.type = v; }); on('tk-ad', v => { d.dur = +v; });
+  on('tk-sp', v => { if (!v) { d.sub = null; return; } const n = v === 'me' ? me : o, id = Object.keys(n.resources).find(x => n.resources[x] > 0); d.sub = id ? { from: n.id, id, q: 1 } : null; });
+  on('tk-sr', v => { d.sub.id = v; });
+  if ($('tk-ae')) $('tk-ae').onchange = () => { d.emb = $('tk-ae').checked; re(); };
   m.querySelectorAll('[data-tk]').forEach(b => b.onclick = () => {
     const k = b.dataset.tk;
-    if (k === 'prop') { if (neg.kind === 'peace') peaceRound(S.world, g, neg, { ...d }); else tradeRound(S.world, g, neg, { ...d, get: !neg.live && !neg.ai ? null : d.get });
+    if (k === 'prop') { if (neg.kind === 'peace') peaceRound(S.world, g, neg, { ...d }); else if (neg.kind === 'alliance') allianceRound(S.world, g, neg, { ...d }); else tradeRound(S.world, g, neg, { ...d, get: !neg.live && !neg.ai ? null : d.get });
       if (neg.kind === 'trade' && neg.status === 'open' && neg.ai) { d.get = neg.ai.get; if (!d.qget || neg.round === 1 && !neg.live) d.qget = neg.ai.qget; }
       afterRound(); return; }
     if (k === 'acc') { neg.status = 'agreed'; neg.log.push({ by: 'you', text: 'You accept their terms.' }); if (!neg.round) neg.round = neg.byAI ? 0 : 1; return renderTalks(); }
     if (k === 'arm') { peaceRound(S.world, g, neg, { armistice: true }); afterRound(); return; }
     if (k === 'walk') { if (!neg.round && !neg.byAI) return closeTalks(null); neg.status = 'abandoned'; neg.log.push({ by: 'you', text: 'You walk away from the table.' }); return renderTalks(); }
     if (k === 'fb') { neg.status = 'armistice'; neg.log.push({ by: 'them', text: `${capFirst(o.tribeName)} agree to an armistice.` }); T.fallback = false; return renderTalks(); }
-    if (k === 'nofb') { T.fallback = false; return closeTalks(neg); }
+    if (k === 'nofb') { T.fallback = false; return renderTalks(); }
     if (k === 'close') return closeTalks(neg);
   });
   function afterRound() { if (neg.status !== 'open' && armisticeFallback(g, neg)) { T.fallback = true; neg.log.push({ by: 'them', text: `Both sides are weary: ${o.tribeName} would accept an armistice instead.` }); } renderTalks(); }
@@ -3853,26 +4317,52 @@ function startPlayerTalks() {
   let neg, draft;
   if (c.type === 'trade') {
     neg = startTradeTalks(S.world, g, me, o);
-    draft = { give: c.give || Object.keys(me.resources).find(id => me.resources[id] > 0), qg: c.qg || 1, get: neg.live ? c.get : null, qget: c.qget || 1, dur: 0, sweet: null };
+    const used = pairGoods(g, me.id, o.id);
+    draft = { give: c.give && !used.send.has(c.give) ? c.give : Object.keys(me.resources).find(id => me.resources[id] > 0 && !used.send.has(id)), qg: c.qg || 1, get: neg.live && !used.get.has(c.get) ? c.get : null, qget: c.qget || 1, dur: 0, sweet: null };
     if (neg.live && !draft.get) { // "let them choose" with an embassy: start from what they would naturally offer
-      const pr = counterRoute(g, o, me, draft.give, draft.qg, true, {}); draft.get = pr ? pr.get : Object.keys(o.resources).find(id => o.resources[id] > 0); draft.qget = pr ? Math.max(1, pr.qget) : 1; }
+      const pr = counterRoute(g, o, me, draft.give, draft.qg, true, {}); draft.get = pr ? pr.get : Object.keys(o.resources).find(id => o.resources[id] > 0 && !used.get.has(id)); draft.qget = pr ? Math.max(1, pr.qget) : 1; }
+    balanceDraft(g, me, o, draft);
+  } else if (c.type === 'alliance') {
+    neg = startAllianceTalks(S.world, g, me, o); draft = { type: 'defensive', dur: 20, sub: null, emb: false };
   } else {
     neg = startPeaceTalks(S.world, g, me, o); if (!neg) return;
     draft = { nap: CONFIG.talks.napTurns };
   }
-  openTalks(neg, draft, n => { if (n) playTurn({ type: 'talks', target: c.target, neg: n }); else renderAll(); });
+  let done = null;
+  openTalks(neg, draft, n => { if (n && done) { S.busy = false; playCommitted(done); } else renderAll(); },
+    n => { done = commitTurn({ type: 'talks', target: c.target, neg: n }); });
 }
+// a value-balanced opening (never lopsided against the player): what they send is worth about what you send
+function balanceDraft(g, me, o, d) {
+  if (!d.give || !d.get) return d;
+  const vg = RESOURCE_BY_ID[d.give].value, vt = RESOURCE_BY_ID[d.get].value, room = Math.max(1, Math.floor(spareOf(g, o, d.get)) || 1);
+  const fair = Math.max(1, Math.floor(d.qg * vg / vt));
+  if (d.qget * vt < 0.85 * d.qg * vg) d.qget = Math.min(fair, room);
+  if (d.qget * vt < 0.85 * d.qg * vg) d.qg = Math.max(1, Math.ceil(d.qget * vt / vg)); // they cannot send more: send less
+  return d;
+}
+// resolve the player's turn now and save it; playback is shown later (playCommitted)
+function commitTurn(action) {
+  const g = G(); S.busy = true;
+  beginTurn(S.world, g, action);
+  const answer = g.answer, before = JSON.parse(JSON.stringify(g)), steps = [];
+  finishTurn(S.world, g, steps); S.choice = null; save();
+  return { before, steps, answer };
+}
+function playCommitted(c) { if (c.answer) toast(c.answer, 6000); S.busy = true; startPlayback(c.before, c.steps); }
 // an AI's offer to the player opens the same sheet with its opening terms
 function proposalTalks(p, next) {
   const g = G(), me = playerNation(), a = g.nations[p.from];
   let neg, draft;
-  if (p.type === 'peace') { neg = startPeaceTalks(S.world, g, me, a, true); if (!neg) return next(false); draft = { ...neg.ai };
+  if (p.type === 'alliance') { neg = startAllianceTalks(S.world, g, me, a, p.terms); draft = { ...neg.ai }; }
+  else if (p.type === 'peace') { neg = startPeaceTalks(S.world, g, me, a, true); if (!neg) return next(false); draft = { ...neg.ai };
     if (p.forced) neg.log.push({ by: 'sys', text: `They are beaten and must accept the peace you grant.` }); }
   else { neg = startTradeTalks(S.world, g, me, a, { give: p.get, qg: p.qget || 1, get: p.give, qget: p.qg || 1, dur: 0, sweet: null }); neg.live = true; draft = { ...neg.ai }; }
-  openTalks(neg, draft, n => {
-    if (!n || (n.status === 'abandoned' && n.round === 0)) { resolveProposal(S.world, g, p, false); return next(); }
-    resolveProposal(S.world, g, p, null, n); if (g.answer) toast(g.answer, 5000); next();
-  });
+  let answered = false;
+  const decide = n => { if (answered) return; answered = true;
+    if (!n || (n.status === 'abandoned' && n.round === 0)) resolveProposal(S.world, g, p, false); else resolveProposal(S.world, g, p, null, n);
+    save(); };
+  openTalks(neg, draft, n => { decide(n); if (g.answer) toast(g.answer, 5000); next(); }, decide);
 }
 
 /* ---------------------------- turn playback ---------------------------- */
@@ -3994,7 +4484,7 @@ function captionFor(st) {
     route: () => `open a trade route with ${esc(nm(e.a === st.actor ? e.b : e.a))}: ${e.a === st.actor ? `${esc(resQty(e.qa, e.ra))} ⇄ ${esc(resQty(e.qb, e.rb))}` : `${esc(resQty(e.qb, e.rb))} ⇄ ${esc(resQty(e.qa, e.ra))}`} per turn.`,
     cut: () => e.why === 'war' ? 'go to war, and their trade route is cut.' : `cancel their trade route with ${esc(nm(e.a === st.actor ? e.b : e.a))}.`,
     spy: () => e.caught && e.b === g.player ? 'send a spy to you, and you catch it!' : `send a spy to ${esc(nm(e.b))}.`,
-    ally: () => e.offer ? 'propose a union with you.' : `seek a union with ${esc(nm(e.b))}, refused.`,
+    ally: () => e.alliance ? `form an alliance with ${esc(nm(e.a === st.actor ? e.b : e.a))}.` : e.offer ? 'propose a union with you.' : `seek a union with ${esc(nm(e.b))}, refused.`,
     claim: () => `claim the ruins of ${esc(S.world.territories[e.tid].name)}.`,
     raid: () => `raid ${esc(nm(e.d))}.`, conquer: () => `take the land of ${esc(nm(e.d))}.`
   };
@@ -4294,7 +4784,7 @@ function hideRoutePop() { const el = $('rpop'); el.hidden = true; el.innerHTML =
 // A plain-text game report (what the player can see, fog respected) and a full save string, for pasting
 // into a chat. The full save is the complete game state as JSON (the map regenerates from the seed),
 // gzip+base64 encoded when large: "PP-SAVE-GZ-B64:<base64>".
-const BUILD = 'phase14-2026-12-12';
+const BUILD = 'phase15c-2026-12-12';
 const SAVE_MARK = '--- SAVE DATA ---', GZ_PREFIX = 'PP-SAVE-GZ-B64:';
 const pct = x => `${x >= 0 ? '+' : '−'}${Math.abs(x * 100).toFixed(1)}%`;
 // names the player's nation carried before, oldest unions last: "A + B (A was formerly C + D)"
@@ -4363,6 +4853,10 @@ function reportText(g) {
     const nm = n => n.id === pl ? 'You' : n.name;
     line(`- ${nm(A)} (declared) vs ${nm(B)}: since turn ${x.start}, ${x.battles} battle${x.battles === 1 ? '' : 's'}, ${seen ? `score ${x.score > 0 ? '+' : ''}${x.score || 0} for ${nm(A)}` : 'score unknown'}${inArmistice(x) ? `, armistice until turn ${x.armistice.until}` : ''}`); }
   { const T = treatyLines(g); if (T.length) { line('Treaties:'); for (const t of T) line('  - ' + t); } }
+  { const nm = id => id === pl ? 'You' : g.nations[id] ? g.nations[id].name : '?', als = g.alliances || [];
+    if (als.length) { line('Alliances:'); for (const al of als) { const seen = pl != null && (al.a === pl || al.b === pl || hasEmbassy(g, pl, al.a) || hasEmbassy(g, pl, al.b));
+      line(`  - ${nm(al.a)} + ${nm(al.b)}: ${al.type}, ${al.until == null ? 'open-ended' : `until turn ${al.until}`}${al.sub && seen ? `, subsidy ${resQty(al.sub.q, al.sub.id)}/turn from ${nm(al.sub.from)}` : ''}`); } }
+    const sx = g.stats; if (sx.calls) line(`Calls to arms so far: ${sx.calls} (${sx.callsHonoured || 0} honoured, ${sx.callsRefused || 0} refused)${sx.separatePeace ? ` · separate peaces: ${sx.separatePeace}` : ''}`); }
   { const A0 = g.stats.armistice; if (A0) line(`Armistices so far: ${A0.made} made, ${A0.peace} became peace, ${A0.resumed} resumed into war`); }
   if ((g.talkLog || []).length) { line(''); line('== RECENT TALKS =='); for (const k of g.talkLog) { const o = g.nations[k.o]; line(`Turn ${k.t} · ${k.kind} talks with ${o ? o.name : '?'} · ${k.status}`); for (const x of k.lines) line('  ' + x); } }
   if (pl != null) {
@@ -4514,7 +5008,7 @@ function openLearn() {
     const why = has ? 'You have this' : needCoast ? 'Requires a coast' : busy ? 'Finish or abandon your current study first' : '';
     return `<li class="lrow${has ? ' has' : ''}"><div><b>${esc(T0.name)}</b>${T0.art ? ' <small class="art">art</small>' : ''}${T0.id === 'shipbuilding' ? ' <small>requires coast</small>' : ''}<br><small>${esc(TALENT_INFO[T0.id])}${needCoast ? ' You are landlocked: your caravans already reach two lands away, and your hills give natural defence.' : ''}</small>
       ${has ? '' : `<br><small>${dur} · per turn: ${up}${payable ? '' : ' <span class="down">(you would stall now)</span>'}</small>`}</div>
-      <button type="button" data-learn="${T0.id}"${why ? ' disabled' : ''}>${why ? esc(why) : 'Study'}</button></li>`;
+      <button type="button" data-learn="${T0.id}"${why ? disAttr(why) : ''}>${why ? esc(why) : 'Study'}</button></li>`;
   }).join('');
   m.innerHTML = `<div class="dlg sheet" role="dialog" aria-modal="true" aria-labelledby="lnh"><h2 id="lnh">Learn a talent</h2>
     <p class="sub">${busy ? `You are studying ${esc(TALENT_BY_ID[busy.talent].name)} (${busy.done} turns done).` : 'Starting a study uses this turn. It then advances every turn while you can pay its upkeep. You can abandon it at any time, but the progress is lost.'}</p>
@@ -4546,6 +5040,12 @@ function normalizeSave(s) {
     for (const id in s.embassies) if (!s.nations[id]) delete s.embassies[id];
     for (const n of Object.values(s.nations)) if (n.study && !TALENT_BY_ID[n.study.talent]) n.study = null;
     s.routes = Array.isArray(s.routes) ? s.routes : []; s.rel = s.rel || {}; s.alarm = s.alarm || {}; s.pacts = Array.isArray(s.pacts) ? s.pacts : []; s.cool = s.cool || {}; s.naps = Array.isArray(s.naps) ? s.naps : [];
+    s.alliances = Array.isArray(s.alliances) ? s.alliances : [];
+    if (s.pacts.length) { // older defensive pacts become defensive alliances among their members
+      for (const pk of s.pacts) { const m = (pk.members || []).filter(id => s.nations[id] && s.nations[id].alive);
+        for (let i = 1; i < m.length; i++) if (!s.alliances.some(x => (x.a === m[0] && x.b === m[i]) || (x.a === m[i] && x.b === m[0])))
+          s.alliances.push({ id: (s.allianceSeq = (s.allianceSeq || 0) + 1), a: m[0], b: m[i], type: 'defensive', start: pk.start || s.turn, until: s.turn + CONFIG.alliance.aiDur, vs: pk.against, sub: null }); }
+      s.pacts = []; }
     for (const n of Object.values(s.nations)) { n.rep = n.rep || 0; if (!n.stock) { n.stock = {}; if (n.alive) for (const id in n.resources) n.stock[id] = prodOf(n, id) * CONFIG.econ.startTurns; } }
     return s;
   } catch (e) { return null; }
@@ -4628,13 +5128,17 @@ $('copy').addEventListener('click', async () => {
 let rt = 0;
 const ro = new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(layout, 120); });
 ro.observe(wrap);
+const relayout = () => { clearTimeout(rt); rt = setTimeout(layout, 120); };
+addEventListener('resize', relayout); addEventListener('orientationchange', relayout);
+if (window.visualViewport) visualViewport.addEventListener('resize', relayout);
+$('key').addEventListener('toggle', relayout);
 
 /* ---------------------------- boot + test hooks ---------------------------- */
-window.PowerAndPolitics = { generateWorld, RESOURCES, TALENTS, CONFIG, assignEconomy, newGame, endTurn, beginTurn, finishTurn, resolveConquest, resolveCounter, applyAction, validTargets, resolveProposal, needsOf, embassyCost, spyCost, viewOf, hasEmbassy, warBetween, activeWars, counterRoute, openRoute, cutRoute, routesOf, spareOf, repLabel, economyTurn, adviseTrades, tradeNeeds, sizeDeal, estimateDeal, answerRequest, acceptsRoute, fairQ, acceptsAlly, acceptsPeace, routeBlock, netGrowth, groupBalance,
-  startTradeTalks, tradeRound, concludeTrade, startPeaceTalks, peaceRound, concludePeace, cedeTerritory, applyPeace, resumeWar, startArmistice, napBetween, inArmistice, aiMakePeace, peaceValue, peaceTermsText, tradeTermsText, moodOf, armisticeFallback, warTired, tradeMax };
+window.PowerAndPolitics = { generateWorld, routeOk, pairGoods, reachOf, RESOURCES, TALENTS, CONFIG, assignEconomy, newGame, endTurn, beginTurn, finishTurn, resolveConquest, resolveCounter, applyAction, validTargets, resolveProposal, needsOf, embassyCost, spyCost, viewOf, hasEmbassy, warBetween, activeWars, counterRoute, openRoute, cutRoute, routesOf, spareOf, repLabel, economyTurn, adviseTrades, tradeNeeds, sizeDeal, estimateDeal, answerRequest, acceptsRoute, fairQ, acceptsAlly, acceptsPeace, routeBlock, netGrowth, groupBalance,
+  startTradeTalks, tradeRound, concludeTrade, alliancesOf, allianceBetween, formAlliance, endAlliance, leaveAlliance, allianceWant, allianceBlock, startAllianceTalks, allianceRound, concludeAlliance, reliability, answerCall, coalitionWars, coalitionSide, abandonsAlly, pactsAgainst, startPeaceTalks, peaceRound, concludePeace, cedeTerritory, applyPeace, resumeWar, startArmistice, napBetween, inArmistice, aiMakePeace, peaceValue, peaceTermsText, tradeTermsText, moodOf, armisticeFallback, warTired, tradeMax };
 window.__mapState = S;
 window.__startPlayback = startPlayback; // test hooks
-window.__share = { reportText: () => reportText(S.game), encodeSave: () => encodeSave(S.game), decodeSave, openShare };
+window.__share = { reportText: () => reportText(S.game), encodeSave: () => encodeSave(S.game), decodeSave, openShare, normalizeSave };
 window.__routes = { visibleRoutes, routeGeom, get view() { return rview; } };
 window.__pp = {
   get state() { return S.game; }, get world() { return S.world; },
@@ -4668,7 +5172,7 @@ renderLegend();
     startGame(saved.seed, saved);
     const me = saved.player != null ? saved.nations[saved.player] : null;
     modal(`<h2>${oldRules ? 'Saved game from older rules' : 'Welcome back'}</h2>${oldRules ? '<p class="oldsave"><b>This saved game was started under older rules. Some early events followed the old rules. Continue anyway, or start a New game?</b></p>' : ''}<p>Continue your game on seed <b>${esc(saved.seed)}</b>, turn ${saved.turn}${me ? `, leading your nation, ${esc(me.name)}` : ''}? Or start a new game${urlSeed && urlSeed !== saved.seed ? ` on seed <b>${esc(urlSeed)}</b>` : ''}.</p>`,
-      [['New game', false], ['Continue', true]], cont => { if (!cont) startGame(urlSeed && urlSeed !== saved.seed ? urlSeed : newSeed()); });
+      [['New game', false], ['Continue', true]], cont => { if (!cont) startGame(urlSeed && urlSeed !== saved.seed ? urlSeed : newSeed()); else if (S.game && (S.game.pending || []).length) showProposals(Infinity, () => renderActions()); });
   } else startGame(urlSeed || newSeed());
 }
 }
