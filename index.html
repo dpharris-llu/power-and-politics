@@ -690,6 +690,11 @@ function assignEconomy(facts, rng) {
   // talents: each exactly twice
   const tal = []; for (const t of TALENTS) tal.push(t.id, t.id);
   for (let k = tal.length - 1; k > 0; k--) { const j = Math.floor(rng() * (k + 1)); [tal[k], tal[j]] = [tal[j], tal[k]]; }
+  // Shipbuilding only makes sense on a coast: swap it from any landlocked nation to a coastal one (no extra rng draws)
+  for (let k = 0; k < T; k++) {
+    if (tal[k] !== 'shipbuilding' || facts[k].coastal) continue;
+    for (let d = 1; d < T; d++) { const j = (k + d) % T; if (facts[j].coastal && tal[j] !== 'shipbuilding') { [tal[k], tal[j]] = [tal[j], tal[k]]; break; } }
+  }
   return facts.map((f, k) => {
     const resources = RESOURCES.filter(r => res[k].has(r.id)).map(r => ({ id: r.id, qty: qtyFor(r) }));
     const cats = new Set(resources.map(x => RESOURCE_BY_ID[x.id].category));
