@@ -1377,11 +1377,13 @@ function endWar(st, w, why) {
 }
 function endWarsOf(st, id) { for (const w of warsOf(st, id)) endWar(st, w, 'gone'); }
 // would `winner` accept peace in war w now? (it has reached its goal, or the war has dragged on, or by temperament)
-function acceptsPeace(st, w, winner) {
+function acceptsPeace(st, w, winner, out) {
   const C = CONFIG.war, sc = scoreFor(w, winner.id), goal = w.a === winner.id ? C.goalScore : C.defenderGoalScore;
   if (sc < 0) return true; // the side that is behind is glad of peace
-  if (sc >= goal || st.turn - w.start >= C.dragOnTurns) return rnd(st) < 0.5 + 0.5 * C.acceptPeace[winner.personality];
-  return rnd(st) < C.acceptPeace[winner.personality] * 0.4;
+  const yes = sc >= goal || st.turn - w.start >= C.dragOnTurns ? rnd(st) < 0.5 + 0.5 * C.acceptPeace[winner.personality] : rnd(st) < C.acceptPeace[winner.personality] * 0.4;
+  if (!yes && out) out.reason = sc > 0 ? whyR('winning', `we are winning this war (score +${sc}) and mean to finish it`, 'they are winning and mean to finish it')
+    : whyR('resolve', 'we will not give up this fight yet', 'they will not give up yet');
+  return yes;
 }
 // a side is exhausted once its battle losses and upkeep exceed a share of what it has left
 const exhausted = (w, n) => (w.a === n.id ? w.lossA + w.upA : w.lossB + w.upB) > CONFIG.war.exhaustedShare * n.pop;
@@ -1822,10 +1824,41 @@ function acceptsRoute(st, n, from, recv, qRecv, give, qGive, probe) {
 // value balance: n gives at most band × the value it receives, a little more when it is short of what it gets
 function valueBand(st, n, recv) { const c = catOf(recv); return (c === 'staple' || c === 'delicacy') && groupBalance(st, n, c) < 0 ? CONFIG.trade.bandNeed : CONFIG.trade.band; }
 const fairQ = (st, n, give, recv, qRecv) => Math.floor(valueBand(st, n, recv) * qRecv * RESOURCE_BY_ID[recv].value / RESOURCE_BY_ID[give].value + 1e-9);
+// ---- why an AI said no ---------------------------------------------------------------
+// Reasons only explain a decision already taken; they never change it. When several factors apply, the decisive one is
+// picked in a fixed order: hard blocks (isolated, route cap, war, grudge) > trust (betrayal, alarm, reputation)
+// > need and surplus > value. text is the nation's own words ("we ..."), short is how the UI describes it ("they ...").
+const whyR = (code, text, short) => ({ code, text, short: short || text });
+const NUMW = ['no', 'one', 'two', 'three', 'four', 'five', 'six'];
+function hardReason(st, o, me) {
+  if (o.isolated) return whyR('isolated', 'we have closed our borders', 'their borders are closed');
+  if (warBetween(st, o.id, me.id)) return whyR('war', 'we are at war with you', 'they are at war with you');
+  if (grudgeAgainst(st, o.id, me.id)) return whyR('grudge', 'we have not forgotten your spy', 'they have not forgotten your spy');
+  return null;
+}
+function alarmReason(st, o, me) {
+  const b = me.betrayals || {}, victim = Object.keys(b).map(Number).sort((x, y) => b[y] - b[x])[0]; // betrayals are public news
+  if (victim != null && st.nations[victim]) return whyR('betrayal', `we remember your betrayal of ${st.nations[victim].tribeName}`, 'they remember your betrayal');
+  return whyR('alarm', 'your conquests alarm us', 'your conquests alarm them');
+}
+const trustReason = me => whyR('trust', `we do not trust you (your reputation: ${repLabel(Math.round(me.rep || 0))})`, 'they do not trust you');
+const distrusts = (st, o, me) => opinion(st, o.id, me.id) <= -25;
+// what o thinks of being offered `give`: less than full value when it has plenty
+const hasPlenty = (st, o, give) => wantOf(st, o, give, 1) / RESOURCE_BY_ID[give].value < 0.6;
+// why a route cannot even be proposed (routeOk failed for a reachable, peaceful partner), or null
+function routeBlock(st, me, o) {
+  if (routeBetween(st, me.id, o.id)) return whyR('exists', 'we already trade with you', 'you already trade with them');
+  if (routesOf(st, me.id).length >= maxRoutesOf(st, me)) return whyR('mycap', `you already run ${NUMW[CONFIG.routes.max]} routes`, `you already run ${NUMW[CONFIG.routes.max]} routes`);
+  const mx = maxRoutesOf(st, o);
+  if (routesOf(st, o.id).length >= mx) return mx < CONFIG.routes.max ? whyR('isocap', `we trade with no more than ${NUMW[mx]} partners`, `they keep only ${NUMW[mx]} routes`)
+    : whyR('cap', `we already keep ${NUMW[mx]} trade routes`, `they already keep ${NUMW[mx]} routes`);
+  return null;
+}
 // the AI's answer to the player's offer of q units of `give` per turn: what it would send back, or null
-function counterRoute(st, o, me, give, q, probe) {
-  if (o.isolated || grudgeAgainst(st, o.id, me.id) || warBetween(st, o.id, me.id)) return null;
-  if (!probe && rnd(st) < alarmOf(st, o.id, me.id) / CONFIG.alarm.refuseRouteAt) return null; // wary of a conqueror
+// out (optional) receives {reason} when the answer is no
+function counterRoute(st, o, me, give, q, probe, out) {
+  if (o.isolated || grudgeAgainst(st, o.id, me.id) || warBetween(st, o.id, me.id)) { if (out) out.reason = hardReason(st, o, me); return null; }
+  if (!probe && rnd(st) < alarmOf(st, o.id, me.id) / CONFIG.alarm.refuseRouteAt) { if (out) out.reason = alarmReason(st, o, me); return null; } // wary of a conqueror
   const worth = wantOf(st, o, give, q) / askFactor(st, o, me) * (opinion(st, o.id, me.id) > CONFIG.rep.generous ? 1 + CONFIG.rep.generousBonus : 1);
   let best = null, bs = -Infinity;
   for (const id of Object.keys(o.resources)) {
@@ -1835,17 +1868,35 @@ function counterRoute(st, o, me, give, q, probe) {
     const sc = qn * v / worth + (catOf(id) === 'precious' ? -0.2 : 0) + (probe ? 0.05 : rnd(st) * 0.1); // close to the asked value, keep treasure
     if (sc > bs) { bs = sc; best = { get: id, qget: qn }; }
   }
+  if (!best && out) {
+    const R = RESOURCE_BY_ID[give], anySpare = Object.keys(o.resources).some(id => id !== give && spareOf(st, o, id) >= 1);
+    out.reason = !anySpare ? whyR('surplus', 'we have nothing to spare — our own people need what we make', 'they have nothing to spare')
+      : distrusts(st, o, me) ? trustReason(me)
+      : hasPlenty(st, o, give) ? whyR('plenty', `we have plenty of ${R.name} already`, `they have plenty of ${R.name}`)
+      : whyR('value', `your offer is worth too little to us (you give ${q * R.value})`, 'your offer is worth too little to them');
+  }
   return best;
 }
 // an embassy lets a nation ask for specific goods: how many of the qget units of `get` per turn would o send
 // for q units of `give`? {q, why: 'spare' | 'value' | 'alarm' | 'none'}
+// reason: the decisive factor when q < qget (see "why an AI said no")
 function answerRequest(st, o, me, give, qg, get, qget, probe) {
-  if (o.isolated || grudgeAgainst(st, o.id, me.id) || warBetween(st, o.id, me.id) || qtyOf(o, get) < 1) return { q: 0, why: 'none' };
-  if (!probe && rnd(st) < alarmOf(st, o.id, me.id) / CONFIG.alarm.refuseRouteAt) return { q: 0, why: 'alarm' };
+  const R2 = RESOURCE_BY_ID[get], R1 = RESOURCE_BY_ID[give];
+  if (o.isolated || grudgeAgainst(st, o.id, me.id) || warBetween(st, o.id, me.id) || qtyOf(o, get) < 1)
+    return { q: 0, why: 'none', reason: hardReason(st, o, me) || whyR('none', `we have no ${R2.name}`, `they have no ${R2.name}`) };
+  if (!probe && rnd(st) < alarmOf(st, o.id, me.id) / CONFIG.alarm.refuseRouteAt) return { q: 0, why: 'alarm', reason: alarmReason(st, o, me) };
   const spare = spareOf(st, o, get);
   const worth = (wantOf(st, o, give, qg) + routeBonus(st, o)) / askFactor(st, o, me) * (opinion(st, o.id, me.id) > CONFIG.rep.generous ? 1 + CONFIG.rep.generousBonus : 1);
   const byValue = Math.min(Math.floor(worth / RESOURCE_BY_ID[get].value + 1e-9), fairQ(st, o, get, give, qg)), q = Math.max(0, Math.min(qget, spare, byValue));
-  return { q, why: q >= qget ? 'ok' : spare <= byValue ? 'spare' : 'value' };
+  const why = q >= qget ? 'ok' : spare <= byValue ? 'spare' : 'value';
+  let reason = null;
+  if (why === 'spare') { const food = catOf(get) === 'staple' || catOf(get) === 'delicacy';
+    reason = q >= 1 ? whyR('surplus', `that is all we have beyond our own needs`, `they can spare only ${q} ${R2.name}`)
+      : whyR('surplus', `we have no ${R2.name} to spare${food ? ' — our own people need it' : ''}`, `they have no ${R2.name} to spare`); }
+  else if (why === 'value') reason = distrusts(st, o, me) ? trustReason(me)
+    : hasPlenty(st, o, give) ? whyR('plenty', `we have plenty of ${R1.name} already`, `they have plenty of ${R1.name}`)
+    : whyR('value', `your offer is worth too little to us (you give ${qg * R1.value}, you ask ${qget * R2.value})`, 'your offer is worth too little to them');
+  return { q, why, reason };
 }
 const resQty = (q, id) => `${q} ${RESOURCE_BY_ID[id].name}`;
 // ---- trade advisor ---------------------------------------------------------------------
@@ -1957,8 +2008,8 @@ function adviseTrades(world, st, pid, onlyId) {
         }
       }
       if (!best) continue;
-      const R = room[best.give];
-      out.push({ target: t, o: o.id, name: o.name, live, need: N.key, urg: N.urg, short: N.short, ...best, label: accLabel(best.p),
+      const R = room[best.give], est = estimateDeal(world, st, pid, o.id, best.give, best.qg, best.get, best.qget);
+      out.push({ target: t, o: o.id, name: o.name, live, need: N.key, urg: N.urg, short: N.short, ...best, label: accLabel(best.p), reason: est.reason,
         drawsDown: best.qg > R.sus, notes: notes(best.give, best.get), giveVal: best.qg * rVal(best.give), getVal: best.get ? best.qget * rVal(best.get) : null });
     }
   }
@@ -1975,12 +2026,20 @@ function adviseTrades(world, st, pid, onlyId) {
 }
 // the chance the partner takes a given offer, by the AI's own judgement without dice (and, blind, without naming what comes back)
 function estimateDeal(world, st, pid, oid, give, qg, get, qget) {
-  const me = st.nations[pid], o = st.nations[oid]; if (!me || !o || !routeOk(world, st, pid, oid)) return { p: 0, label: 'unlikely' };
+  const me = st.nations[pid], o = st.nations[oid]; if (!me || !o) return { p: 0, label: 'unlikely' };
+  if (!routeOk(world, st, pid, oid)) return { p: 0, label: 'unlikely', reason: routeBlock(st, me, o) || hardReason(st, o, me) };
   const fear = Math.max(0, 1 - alarmOf(st, oid, pid) / CONFIG.alarm.refuseRouteAt), cool = cooling(st, 'r', pid, oid, give) ? 0.4 : 1;
-  let p;
-  if (get && hasEmbassy(st, pid, oid) && !o.isolated) { const a = answerRequest(st, o, me, give, qg, get, qget, true); p = a.q >= qget ? 1 : a.q >= 1 ? 0.45 : 0.08; }
-  else p = counterRoute(st, o, me, give, qg, true) ? 0.85 : 0.1;
-  p *= fear * cool; return { p, label: accLabel(p) };
+  let p, reason = null;
+  if (get && hasEmbassy(st, pid, oid) && !o.isolated) { const a = answerRequest(st, o, me, give, qg, get, qget, true); p = a.q >= qget ? 1 : a.q >= 1 ? 0.45 : 0.08; reason = a.q < qget ? a.reason : null; }
+  else { const out = {}; p = counterRoute(st, o, me, give, qg, true, out) ? 0.85 : 0.1; reason = out.reason || null; }
+  if (!reason && fear < 0.75) reason = alarmReason(st, o, me);
+  if (!reason && cool < 1) reason = coolReason(st, pid, oid, give);
+  p *= fear * cool; return { p, label: accLabel(p), reason: p >= CONFIG.advisor.likely ? null : reason };
+}
+// "you asked recently; ask again in N turns"
+function coolReason(st, pid, oid, give) {
+  const left = ((st.cool && st.cool[coolKey('r', pid, oid, give)]) || 0) - st.turn;
+  return whyR('cooldown', `you asked recently; ask again in ${left} turn${left === 1 ? '' : 's'}`, `you asked recently; ask again in ${left} turn${left === 1 ? '' : 's'}`);
 }
 // suggested size for a manual offer: what the advisor would send of `give` to o (and ask of `get`, with an embassy)
 function sizeDeal(world, st, pid, oid, give, get) {
@@ -2081,9 +2140,11 @@ function foodRoom(st, n) {
 function spendMilitary(n) { for (const id of CONFIG.battle.militaryResources) if (stockOf(n, id) > 0) n.stock[id] = Math.max(0, n.stock[id] - CONFIG.econ.battleUse); }
 
 // ---- alliance (merger) -----------------------------------------------------------
-function acceptsAlly(world, st, n, from) {
-  if (n.isolated || n.territories.length + from.territories.length > CONFIG.ally.maxTerritories + 1) return false;
-  if (grudgeAgainst(st, n.id, from.id) || warBetween(st, n.id, from.id)) return false;
+function acceptsAlly(world, st, n, from, out) {
+  const say = r => { if (out) out.reason = r; return false; };
+  if (n.isolated) return say(hardReason(st, n, from));
+  if (n.territories.length + from.territories.length > CONFIG.ally.maxTerritories + 1) return say(whyR('size', 'together we would be too large to govern', 'together you would be too large to govern'));
+  if (grudgeAgainst(st, n.id, from.id) || warBetween(st, n.id, from.id)) return say(hardReason(st, n, from));
   const nd = needsOf(n), C = CONFIG.ally;
   const fills = (!nd.survive && groupBalance(st, from, 'staple') > 0) || (!nd.enjoy && hasCat(from, 'delicacy')) || (!nd.thrive && from.talents.some(t => TALENT_BY_ID[t].art));
   let chance = fills ? C.fillsNeedChance : 0;
@@ -2093,8 +2154,15 @@ function acceptsAlly(world, st, n, from) {
   if (n.pop < median && from.pop < median && strongest > C.threatRatio * n.pop) chance = Math.max(chance, C.weakAcceptChance);
   if (hasTalent(from, 'diplomacy')) chance = Math.min(1, chance + C.diplomacyBonus);
   if (n.personality === 'isolationist') chance *= C.isolationistFactor;
+  const base = chance;
   chance *= Math.max(0, 1 + opinion(st, n.id, from.id) / 100) * fear; // reputation and alarm
-  return rnd(st) < chance;
+  const yes = rnd(st) < chance;
+  if (!yes && out) out.reason = fear < 0.5 ? alarmReason(st, n, from) : distrusts(st, n, from) ? trustReason(from)
+    : base <= 0 ? whyR('nothing', 'a union gives us nothing we lack', 'a union gives them nothing they lack')
+    : from.pop >= C.absorbRatio * n.pop ? whyR('absorb', 'you are more than twice our size — we will not be absorbed', 'they will not be absorbed')
+    : n.personality === 'isolationist' ? whyR('alone', 'we prefer to stand alone', 'they prefer to stand alone')
+    : whyR('notyet', 'we are not ready to give up our own name and ways', 'they are not ready to unite');
+  return yes;
 }
 function mergeNations(world, st, a, b) {
   const id = st.nextId++, big = a.pop >= b.pop ? a : b, small = big === a ? b : a;
@@ -2175,8 +2243,9 @@ function offerPeace(world, st, a, b) {
   if (b.id === st.player) { fx(st, { k: 'peaceoffer', a: a.id, b: b.id, vis: true }); st.pending.push({ type: 'peace', from: a.id }); return; }
   const forced = w.b === a.id && scoreFor(w, a.id) >= CONFIG.forcedPeaceScore; // a winning defender imposes peace
   if (forced) endWar(st, w, 'forced');
-  else if (acceptsPeace(st, w, b)) endWar(st, w, 'peace');
-  else logEvent(st, `${who(st, b, 1)} rejected peace with ${who(st, a)}.`, 'war', [a.id, b.id]);
+  else { const out = {}; if (acceptsPeace(st, w, b, a.id === st.player ? out : null)) endWar(st, w, 'peace');
+    else if (a.id === st.player && out.reason) { const t = `${capFirst(b.tribeName)} rejected your offer of peace: ${out.reason.text}.`; st.answer = t; logEvent(st, t, 'war', [a.id, b.id]); }
+    else logEvent(st, `${who(st, b, 1)} rejected peace with ${who(st, a)}.`, 'war', [a.id, b.id]); }
 }
 function applyAction(world, st, nid, act, fromPlayer) {
   const n = st.nations[nid]; if (!n || !n.alive) return;
@@ -2205,20 +2274,22 @@ function applyAction(world, st, nid, act, fromPlayer) {
   if (act.type === 'war') { declareWar(world, st, n, o); if (o.id === st.player) st.pending.push({ type: 'war', from: nid }); return; }
   if (act.type === 'trade') { // a trade route: n sends act.qg of act.give per turn, o sends act.qget of act.get
     const qg = Math.max(1, Math.round(act.qg || 1));
-    if (qtyOf(n, act.give) < 1 || !routeOk(world, st, nid, o.id)) return;
+    if (qtyOf(n, act.give) < 1 || !routeOk(world, st, nid, o.id)) {
+      const r = fromPlayer && routeBlock(st, n, o); if (r) { st.answer = `${capFirst(o.tribeName)} refused a route: ${r.text}.`; logEvent(st, st.answer, 'trade', [nid, o.id]); }
+      return; }
     if (fromPlayer) { // the player offers what it will send; the target answers with what it would send back, or refuses
       ((st.theyKnow || (st.theyKnow = {}))[o.id] || (st.theyKnow[o.id] = {}))[act.give] = st.turn;
       if (act.get && act.get !== act.give && hasEmbassy(st, nid, o.id)) { // a targeted request through the embassy
         const want = Math.max(1, Math.round(act.qget || 1)), ans = answerRequest(st, o, n, act.give, qg, act.get, want), R2 = RESOURCE_BY_ID[act.get];
-        if (ans.q >= want) { logEvent(st, `${capFirst(o.tribeName)} agreed to your request.`, 'trade', [nid, o.id]); openRoute(st, n, o, act.give, qg, act.get, want); }
-        else if (ans.q >= 1) st.counterOffer = { target: o.id, give: act.give, qg, get: act.get, qget: ans.q, asked: want,
-          note: ans.why === 'spare' ? `We can spare ${ans.q} ${R2.name}, not ${want}.` : `For that, we can send ${ans.q} ${R2.name}, not ${want}.` };
-        else { setCool(st, 'r', nid, o.id, act.give); logEvent(st, `${capFirst(o.tribeName)} declined your request for ${R2.name}${ans.why === 'alarm' ? ': they fear you' : ans.why === 'none' ? '' : ': they cannot spare any'}.`, 'trade', [nid, o.id]); }
+        if (ans.q >= want) { st.answer = `${capFirst(o.tribeName)} agreed to your request.`; logEvent(st, st.answer, 'trade', [nid, o.id]); openRoute(st, n, o, act.give, qg, act.get, want); }
+        else if (ans.q >= 1) st.counterOffer = { target: o.id, give: act.give, qg, get: act.get, qget: ans.q, asked: want, reason: ans.reason,
+          note: ans.why === 'spare' ? `We can spare ${ans.q} ${R2.name}, not ${want} — ${ans.reason.text}.` : `For that, we can send ${ans.q} ${R2.name}, not ${want} — ${ans.reason.text}.` };
+        else { setCool(st, 'r', nid, o.id, act.give); st.answer = `${capFirst(o.tribeName)} declined your request for ${R2.name}: ${ans.reason.text}.`; logEvent(st, st.answer, 'trade', [nid, o.id]); }
         return;
       }
-      const c = counterRoute(st, o, n, act.give, qg);
+      const out = {}, c = counterRoute(st, o, n, act.give, qg, false, out);
       if (c) { recordKnow(st, o.id, 'res', { id: c.get }); st.counterOffer = { target: o.id, give: act.give, qg, get: c.get, qget: c.qget }; }
-      else { setCool(st, 'r', nid, o.id, act.give); logEvent(st, `${capFirst(o.tribeName)} refused a route for your ${RESOURCE_BY_ID[act.give].name}.`, 'trade', [nid, o.id]); }
+      else { setCool(st, 'r', nid, o.id, act.give); st.answer = `${capFirst(o.tribeName)} refused a route for your ${RESOURCE_BY_ID[act.give].name}: ${out.reason.text}.`; logEvent(st, st.answer, 'trade', [nid, o.id]); }
       return;
     }
     const qget = Math.max(1, Math.round(act.qget || 1));
@@ -2234,8 +2305,11 @@ function applyAction(world, st, nid, act, fromPlayer) {
   }
   if (act.type === 'ally') {
     if (o.id === st.player && !fromPlayer) { fx(st, { k: 'ally', a: nid, b: o.id, vis: true, offer: true }); recordKnow(st, nid, 'contact'); st.pending.push({ type: 'ally', from: nid }); return; }
-    if (acceptsAlly(world, st, o, n)) mergeNations(world, st, n, o);
-    else { setCool(st, 'a', nid, o.id); fx(st, { k: 'ally', a: nid, b: o.id, vis: seenBy(st, [nid, o.id]) }); logEvent(st, `${who(st, o, 1)} rejected a union with ${who(st, n)}.`, 'ally', [nid, o.id], true); }
+    const out = {};
+    if (acceptsAlly(world, st, o, n, fromPlayer ? out : null)) mergeNations(world, st, n, o);
+    else { setCool(st, 'a', nid, o.id); fx(st, { k: 'ally', a: nid, b: o.id, vis: seenBy(st, [nid, o.id]) });
+      if (fromPlayer && out.reason) { st.answer = `${capFirst(o.tribeName)} rejected a union with you: ${out.reason.text}.`; logEvent(st, st.answer, 'ally', [nid, o.id]); }
+      else logEvent(st, `${who(st, o, 1)} rejected a union with ${who(st, n)}.`, 'ally', [nid, o.id], true); }
   }
 }
 
@@ -2409,7 +2483,7 @@ function capacityOf(st, n) { return n.territories.reduce((s, t) => s + st.cap[t]
 // One full turn: player action, then every AI nation once in a seeded order, then population.
 // beginTurn applies the player's action; if it won a battle, st.conquestChoice waits for resolveConquest before finishTurn.
 function beginTurn(world, st, playerAction) {
-  st.pending = []; st.conquestChoice = null; st.counterOffer = null;
+  st.pending = []; st.conquestChoice = null; st.counterOffer = null; st.answer = null;
   for (const n of aliveNations(st)) n.prevPop = n.pop;
   if (st.player != null && !st.playerFallen && st.nations[st.player].alive) applyAction(world, st, st.player, playerAction || { type: 'pass' }, true);
 }
@@ -3076,6 +3150,7 @@ function renderActions() {
       const extra = [c.type === 'embassy' ? embassyCost(me, o).cost.toLocaleString('en') + ' people' : c.type === 'spy' ? spyCost(me, o).toLocaleString('en') + ' people' : '', t.how || ''].filter(Boolean).join(' · ');
       return `<button class="chip${on ? ' on' : ''}" type="button" data-tgt="${t.key}">${sw(col)}${esc(label)}${extra ? ` <small>${extra}</small>` : ''}</button>`;
     }).join('') || `<span class="none">${c.type === 'ally' ? 'No nation you have an embassy with is adjacent. Open an embassy first (Diplomacy).' : c.type === 'attack' ? 'You are not at war with any neighbour. Declare war first.' : 'No valid targets'}</span>`}</div>`;
+    if (c.type === 'trade') detail += blockedTradeHtml(g, me);
     if (c.target) detail += actionDetail(me, c);
   } else if (c.type === 'isolate') detail = `<p class="hint">${me.isolated ? 'Open your borders again. Others will see your lands.' : 'Close your borders: you pass every turn, others cannot see you, all embassies in your land close and every trade route ends, but you can still be attacked.'}</p>`;
   else if (c.type === 'pass') detail = `<p class="hint">Do nothing this turn.</p>`;
@@ -3144,6 +3219,16 @@ function actionDetail(me, c) {
   return `<div class="trade"><label for="give">Send ${esc(o.name)} every turn</label><div class="tq"><select id="qg" aria-label="Units per turn">${qopt}</select><select id="give">${opt(mine)}</select></div></div>${req}${fairHtml(me, c)}${room}
     <p class="hint">A trade route: you send this every turn, and they answer with what they would send back each turn, or refuse. Only what they offer becomes known to you. The route runs until either side cancels it (free, but costs a little reputation) or war cuts it. Each route adds +${(CONFIG.routes.prosperity * 100).toFixed(1)}% growth.</p>`;
 }
+// reachable partners a route cannot be offered to right now, and why (so the player is not refused blindly)
+function blockedTradeHtml(g, me) {
+  const ok = new Set(validTargets(S.world, g, me.id, 'trade').map(t => t.id)), out = [];
+  for (const t of reachOf(S.world, g, me.id, 'contact')) {
+    if (t.kind !== 'nation' || ok.has(t.id)) continue;
+    const o = g.nations[t.id]; if (!o || !o.alive || o.isolated || warBetween(g, me.id, o.id)) continue;
+    const r = routeBlock(g, me, o); if (r && r.code !== 'mycap') out.push(`${esc(o.name)} — ${esc(r.short)}`);
+  }
+  return out.length ? `<p class="hint">Not open to a new route: ${out.join(' · ')}</p>` : '';
+}
 // suggested deals at the top of the Trade panel: for the chosen partner, or the best across all partners
 function suggestHtml(g, me, c) {
   const only = c.target && c.target.kind === 'nation' ? c.target.id : null;
@@ -3151,7 +3236,7 @@ function suggestHtml(g, me, c) {
   if (!ds.length) return only != null ? `<div class="sugg"><h4>Suggested deals</h4><p class="hint">No clear deal with ${esc(g.nations[only].name)} right now: you have little to spare that they would take.</p></div>` : '';
   return `<div class="sugg" aria-label="Suggested deals"><h4>Suggested deals</h4>${ds.map((d, i) => `<div class="deal">
     <p class="why">${esc(d.line)}</p>
-    <p class="terms">${d.get ? `Send ${d.qg} ${esc(RESOURCE_BY_ID[d.give].name)} ⇄ ask ${d.qget} ${esc(RESOURCE_BY_ID[d.get].name)} per turn` : `Offer ${d.qg} ${esc(RESOURCE_BY_ID[d.give].name)} per turn to ${esc(d.name)}; they choose what to send`}<span class="acc ${d.label}">${d.label}</span>${d.drawsDown ? ' <small>(draws down stores)</small>' : ''}</p>
+    <p class="terms">${d.get ? `Send ${d.qg} ${esc(RESOURCE_BY_ID[d.give].name)} ⇄ ask ${d.qget} ${esc(RESOURCE_BY_ID[d.get].name)} per turn` : `Offer ${d.qg} ${esc(RESOURCE_BY_ID[d.give].name)} per turn to ${esc(d.name)}; they choose what to send`}<span class="acc ${d.label}">${d.label}${d.reason && d.label !== 'likely' ? ` — ${esc(d.reason.short)}` : ''}</span>${d.drawsDown ? ' <small>(draws down stores)</small>' : ''}</p>
     ${d.notes.length ? `<p><small>${d.notes.map(esc).join(' · ')}</small></p>` : ''}
     <button type="button" data-deal="${i}">Use this deal</button></div>`).join('')}</div>`;
 }
@@ -3165,7 +3250,7 @@ function useDeal(d) {
 // "You give 12 value · you get 12 value · fair"
 function fairHtml(me, c) {
   const give = c.qg * RESOURCE_BY_ID[c.give].value;
-  const e = c.target ? estimateDeal(S.world, G(), me.id, c.target.id, c.give, c.qg, c.get, c.qget || 1) : null, acc = e ? ` <span class="acc ${e.label}">${e.label}</span>` : '';
+  const e = c.target ? estimateDeal(S.world, G(), me.id, c.target.id, c.give, c.qg, c.get, c.qget || 1) : null, acc = e ? ` <span class="acc ${e.label}">${e.label}${e.reason ? ` — ${esc(e.reason.short)}` : ''}</span>` : '';
   if (!c.get) return `<p class="fair">You give <b>${give}</b> value · they choose what to send back${acc}</p>`;
   const get = (c.qget || 1) * RESOURCE_BY_ID[c.get].value, r = give / Math.max(1, get);
   const [cls, word] = r > 1.18 ? ['gen', 'generous'] : r < 0.85 ? ['greedy', 'greedy'] : ['ok', 'fair'];
@@ -3265,6 +3350,7 @@ function playTurn(action) {
   if (S.busy) return; S.busy = true;
   const g = G();
   beginTurn(S.world, g, action);
+  if (g.answer && !g.counterOffer) toast(g.answer, 6000); // the answer to the player's own action, with its reason
   const finish = () => {
     const before = JSON.parse(JSON.stringify(g)), steps = [];
     finishTurn(S.world, g, steps); S.choice = null; save(); // the turn is resolved and saved before playback starts
@@ -3856,9 +3942,9 @@ async function decodeSave(str) {
 }
 async function importSave(str) { const s = await decodeSave(str); hideRoutePop(); S.play = null; S.view = null; S.busy = false; startGame(s.seed, s); save(); return s; }
 
-function toast(msg) {
+function toast(msg, ms = 2200) {
   const el = $('toast'); el.textContent = msg; el.hidden = false; el.style.opacity = '1';
-  clearTimeout(S.toastT); S.toastT = setTimeout(() => { el.style.opacity = '0'; S.toastT = setTimeout(() => { el.hidden = true; }, 400); }, 2200);
+  clearTimeout(S.toastT); S.toastT = setTimeout(() => { el.style.opacity = '0'; S.toastT = setTimeout(() => { el.hidden = true; }, 400); }, ms);
 }
 const reportName = g => `power-and-politics-${String(g.seed).replace(/[^A-Za-z0-9-]/g, '')}-turn${g.turn}.txt`;
 function closeSheet() { const m = $('modal'); m.hidden = true; m.innerHTML = ''; }
@@ -4065,7 +4151,7 @@ const ro = new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(layout, 
 ro.observe(wrap);
 
 /* ---------------------------- boot + test hooks ---------------------------- */
-window.PowerAndPolitics = { generateWorld, RESOURCES, TALENTS, CONFIG, assignEconomy, newGame, endTurn, beginTurn, finishTurn, resolveConquest, resolveCounter, applyAction, validTargets, resolveProposal, needsOf, embassyCost, spyCost, viewOf, hasEmbassy, warBetween, activeWars, counterRoute, openRoute, cutRoute, routesOf, spareOf, repLabel, economyTurn, adviseTrades, tradeNeeds, sizeDeal, estimateDeal, answerRequest, acceptsRoute, fairQ, netGrowth, groupBalance };
+window.PowerAndPolitics = { generateWorld, RESOURCES, TALENTS, CONFIG, assignEconomy, newGame, endTurn, beginTurn, finishTurn, resolveConquest, resolveCounter, applyAction, validTargets, resolveProposal, needsOf, embassyCost, spyCost, viewOf, hasEmbassy, warBetween, activeWars, counterRoute, openRoute, cutRoute, routesOf, spareOf, repLabel, economyTurn, adviseTrades, tradeNeeds, sizeDeal, estimateDeal, answerRequest, acceptsRoute, fairQ, acceptsAlly, acceptsPeace, routeBlock, netGrowth, groupBalance };
 window.__mapState = S;
 window.__startPlayback = startPlayback; // test hooks
 window.__share = { reportText: () => reportText(S.game), encodeSave: () => encodeSave(S.game), decodeSave, openShare };
