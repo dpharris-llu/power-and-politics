@@ -53,6 +53,12 @@ details{margin-top:8px}summary{cursor:pointer;font-size:14px;color:var(--mute);m
 .qa{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .qa button{display:flex;flex-direction:column;justify-content:center;gap:2px;padding:4px 8px;font-size:14px}.qa small{font-weight:400;font-size:12px;color:var(--mute)}
 ul.wars{list-style:none;margin:0;padding:0;font-size:14px}ul.wars li{padding:5px 0;border-bottom:1px solid rgba(255,255,255,.05)}ul.wars small{color:var(--mute)}ul.wars li.mine{color:#f3cf74}
+.talks{max-width:560px}.tlog{list-style:none;margin:8px 0;padding:8px 10px;max-height:30vh;overflow:auto;background:#0b1c1f;border:1px solid var(--line);border-radius:8px;font-size:14px}
+.tlog li{margin:3px 0;line-height:1.35}.tlog li.you{color:#cfe3e0}.tlog li.them{color:#f0d79a}.tlog li.sys{opacity:.75;font-style:italic}
+.tterms{display:grid;gap:8px;margin:8px 0}.tterms label{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:14px}.tterms select{min-height:40px;max-width:100%}
+.stp{display:inline-flex;align-items:center;gap:4px}.stp b{min-width:26px;text-align:center}.stp button.sm{min-width:40px;min-height:40px;padding:0;font-size:18px}
+.fair{margin:6px 0 10px}.fbar{position:relative;display:block;height:10px;border-radius:5px;background:linear-gradient(90deg,#b5533c,#c9b458 40%,#5c9c6a 50%,#c9b458 60%,#b5533c);opacity:.85}.fbar i{position:absolute;top:-3px;width:4px;height:16px;margin-left:-2px;background:#fff;border-radius:2px}
+.mood{letter-spacing:1px;color:#f0d79a}.tres{margin:8px 0}.talks .btns{flex-wrap:wrap}.wterms{display:block;font-size:12.5px;color:#f0d79a;margin-top:2px}.wars button.sm{min-height:36px;margin-top:4px}
 .wbar{position:relative;display:block;height:6px;border-radius:3px;background:rgba(255,255,255,.08);margin:4px 0 2px;overflow:hidden}.wbar::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:1px;background:rgba(255,255,255,.35)}
 .wbar i{position:absolute;top:0;bottom:0;border-radius:3px}.wbar.c60::before{content:"";position:absolute;top:0;bottom:0;left:80%;width:1px;background:#e8b93a}
 .btns button small{display:block;font-size:11px;font-weight:400;opacity:.85}.warcost{color:#f0a493;font-size:13px;margin:2px 0}
@@ -974,7 +980,7 @@ function generateWorld(seedInput) {
    GAME ENGINE — game state is plain JSON, kept apart from the world.
    Functions take (world, state), mutate only state, and never touch the DOM.
    ====================================================================== */
-const SAVE_VERSION = 10; // bump when the rules change: older saves get a warning on Continue
+const SAVE_VERSION = 11; // bump when the rules change: older saves get a warning on Continue
 const CONFIG = {
   raidShare: 0.25,    // share of the defender's resource units taken by a raid (rounded up, at least 1)
   embassyCostShare: 0.01,       // embassy costs the builder 1% of its population...
@@ -997,7 +1003,7 @@ const CONFIG = {
     preyChance: 0.07, preyRatio: 1.3, preyAlarmMax: 15,                                       // aggressive nations hunt weaker neighbours for goods they lack
     greedChance: 0.35, revengeChance: { aggressive: 0.7, trader: 0.35, isolationist: 0.2 }, revengeTurns: 3, revengeRatio: 0.9,
     attackChance: 0.6, attackRatio: 0.8,
-    sueChance: 0.25, sueAfterTurns: 3, acceptPeace: { aggressive: 0.25, trader: 0.7, isolationist: 0.85 },
+    sueChance: 0.25, sueAfterTurns: 4, acceptPeace: { aggressive: 0.25, trader: 0.7, isolationist: 0.85 },
     // war score (−100..+100, from the declarer's view): each battle shifts it by scoreMin..scoreMin+scoreSpread
     scoreMin: 15, scoreSpread: 10, losingScore: 40, losingSueChance: 0.6, exhaustedShare: 0.2,
     dragOnTurns: 10, goalScore: 60, defenderGoalScore: 30, imposePeaceChance: { aggressive: 0.35, trader: 0.7, isolationist: 0.85 }
@@ -1014,6 +1020,10 @@ const CONFIG = {
   alarm: { conquest: 35, betrayal: 15, decay: 2, levels: [10, 30, 60], pactAt: 30, coalitionAt: 60, coalitionChance: 0.25, coalitionStrength: 0.8,
     refuseRouteAt: 80, allyFactor: 60, pactJoinChance: 0.5 },
   cooldown: { ally: 8, route: 5 },
+  // negotiation: AI patience in rounds by personality; concessions; peace terms
+  talks: { patience: { trade: { aggressive: 3, trader: 5, isolationist: 3 }, peace: { aggressive: 4, trader: 5, isolationist: 3 } },
+    shade: 0.6, concede: 0.35, peaceMargin: 15, cooldown: 3, armisticeTurns: 5, armisticeUpkeep: 0.25, napTurns: 10, tributeTurns: 8, tributeDiscount: 0.6,
+    cedeValue: 80, scoreDemand: 1.2, aggressiveDemand: 1.4, hurtRelief: 20, weakRelief: 15, tiredUpkeep: 0.04, tiredScore: 15, resumeChance: 0.15, aiArmisticeChance: 0.5 },
   reach: { warAdjacentSeas: false, seaWar: true, aiSeaWarFactor: 0.2 },
   // a nation with no coast: caravans carry its trade and envoys two lands away; hills and distance defend it
   landlocked: { defend: 1.2, highlandBoost: 1.8, highland: ['iron', 'gems', 'stone', 'coal', 'copper'] }, // armies sail only across the seas their own coasts touch
@@ -1341,7 +1351,9 @@ const warsOf = (st, id) => activeWars(st).filter(w => w.a === id || w.b === id);
 function declareWar(world, st, a, b, just) {
   if (warBetween(st, a.id, b.id)) return;
   // betrayal: war on a trade partner, or on a nation hosting your embassy, at the moment of declaring
-  const betray = !just && (!!routeBetween(st, a.id, b.id) || hasEmbassy(st, a.id, b.id));
+  const nap = napBetween(st, a.id, b.id);
+  const betray = !just && (!!routeBetween(st, a.id, b.id) || hasEmbassy(st, a.id, b.id) || !!nap);
+  if (nap) { st.naps = st.naps.filter(p => p !== nap); st.stats.napBroken = (st.stats.napBroken || 0) + 1; }
   (st.wars || (st.wars = [])).push(newWar(st, a.id, b.id));
   st.stats.warsDeclared = (st.stats.warsDeclared || 0) + 1;
   const hit = st.attackedBy && st.attackedBy[a.id], provoked = just || (hit && hit.by === b.id && st.turn - hit.turn <= 5) || grudgeAgainst(st, a.id, b.id);
@@ -1370,7 +1382,7 @@ function endWar(st, w, why) {
   st.stats.warTurns = (st.stats.warTurns || 0) + (w.end - w.start);
   const E = st.stats.warEnds || (st.stats.warEnds = {}); E[why] = (E[why] || 0) + 1;
   const A = st.nations[w.a], B = st.nations[w.b];
-  if (why === 'peace' || why === 'stale' || why === 'forced') fx(st, { k: 'peace', a: w.a, b: w.b, vis: true });
+  if (why === 'peace' || why === 'stale' || why === 'forced' || why === 'agreed' || why === 'armistice') fx(st, { k: 'peace', a: w.a, b: w.b, vis: true });
   const pair = B.id === st.player ? 'You and ' + A.tribeName : who(st, A, 1) + ' and ' + who(st, B);
   if (why === 'peace' || why === 'stale') logEvent(st, `🕊 ${pair} made peace${why === 'stale' ? ' after the fighting died down' : ''}.`, 'ally', [w.a, w.b]);
   if (why === 'forced') logEvent(st, `🕊 ${who(st, A, 1)} were beaten back and forced to accept peace with ${who(st, B)}.`, 'ally', [w.a, w.b]);
@@ -1388,18 +1400,26 @@ function acceptsPeace(st, w, winner, out) {
 // a side is exhausted once its battle losses and upkeep exceed a share of what it has left
 const exhausted = (w, n) => (w.a === n.id ? w.lossA + w.upA : w.lossB + w.upB) > CONFIG.war.exhaustedShare * n.pop;
 // once per turn: stale wars fade out; a beaten attacker is forced into peace; the losing or exhausted side sues
-function warUpkeep(st) {
+function warUpkeep(st, world) {
   const C = CONFIG.war;
   for (const w of activeWars(st)) {
     const A = st.nations[w.a], B = st.nations[w.b];
     if (!A.alive || !B.alive) { endWar(st, w, 'gone'); continue; }
+    if (inArmistice(w)) { // a ceasefire: it ripens into peace unless someone resumes the war
+      const ag = [A, B].find(n => n.id !== st.player && n.personality === 'aggressive' && scoreFor(w, n.id) > 0);
+      if (ag && st.turn < w.armistice.until && rnd(st) < CONFIG.talks.resumeChance) { resumeWar(st, w, ag.id); continue; }
+      if (st.turn >= w.armistice.until) { (st.stats.armistice || (st.stats.armistice = { made: 0, resumed: 0, peace: 0 })).peace++; endWar(st, w, 'armistice');
+        logEvent(st, `🕊 The armistice between ${B.id === st.player || A.id === st.player ? `you and ${(A.id === st.player ? B : A).tribeName}` : `${who(st, A)} and ${who(st, B)}`} became a lasting peace.`, 'ally', [w.a, w.b]); }
+      continue;
+    }
     if (st.turn - w.last >= CONFIG.warStaleTurns) { endWar(st, w, 'stale'); continue; }
     // a war idle this long: the weaker or losing side sues for peace (once per lull)
     if (st.turn - w.last >= C.idlePeaceTurns && !(w.offer >= w.last)) {
       const [lo, hi] = scoreFor(w, A.id) < 0 || (scoreFor(w, A.id) === 0 && strengthRatio(A, B) < 1) ? [A, B] : [B, A];
       if (lo.id !== st.player) { w.offer = st.turn;
         if (hi.id === st.player) { if (!st.pending.some(p => p.type === 'peace' && p.from === lo.id)) st.pending.push({ type: 'peace', from: lo.id }); }
-        else if (acceptsPeace(st, w, hi)) { endWar(st, w, 'peace'); continue; }
+        else if (acceptsPeace(st, w, hi)) { if (world) aiMakePeace(world, st, w); else endWar(st, w, 'peace'); continue; }
+        else if (warTired(st, w) && rnd(st) < CONFIG.talks.aiArmisticeChance) { startArmistice(st, w); continue; } // talks failed, both tired: a ceasefire
       } else if (hi.id !== st.player) { w.offer = st.turn; if (rnd(st) < 0.6) { st.pending.push({ type: 'peace', from: hi.id }); } }
     }
     // the defender has the upper hand: the attacker must accept peace whenever the defender offers it
@@ -1416,7 +1436,8 @@ function warUpkeep(st) {
       if (rnd(st) >= (losing ? C.losingSueChance : C.sueChance)) break;
       w.offer = st.turn;
       if (other.id === st.player) { if (!st.pending.some(p => p.type === 'peace' && p.from === me.id)) st.pending.push({ type: 'peace', from: me.id }); }
-      else if (acceptsPeace(st, w, other)) endWar(st, w, 'peace');
+      else if (acceptsPeace(st, w, other)) { if (world) aiMakePeace(world, st, w); else endWar(st, w, 'peace'); }
+      else if (warTired(st, w) && rnd(st) < CONFIG.talks.aiArmisticeChance) startArmistice(st, w);
       break;
     }
   }
@@ -1425,7 +1446,7 @@ function warUpkeep(st) {
 function payWarUpkeep(world, st) {
   for (const w of activeWars(st)) for (const id of [w.a, w.b]) {
     const n = st.nations[id]; if (!n || !n.alive) continue;
-    const loss = Math.round(n.pop * upkeepRate(n));
+    const loss = Math.round(n.pop * upkeepRate(n) * (inArmistice(w) ? CONFIG.talks.armisticeUpkeep : 1));
     n.pop -= loss; if (id === w.a) w.upA += loss; else w.upB += loss;
     st.stats.warUpkeep = (st.stats.warUpkeep || 0) + loss;
   }
@@ -1766,13 +1787,15 @@ const repLabel = r => r >= 60 ? 'Trusted' : r >= 25 ? 'Respected' : r > -25 ? 'N
 // ---- trade routes -------------------------------------------------------------------
 // st.routes: [{id, a, b, ra, qa, rb, qb, start, sa, sb}] — every turn a sends qa of ra to b and b sends qb of rb to a;
 // sa / sb count consecutive turns the sender could not send in full ("strained")
-const routesOf = (st, id) => (st.routes || []).filter(r => r.a === id || r.b === id);
-const routeBetween = (st, a, b) => (st.routes || []).find(r => (r.a === a && r.b === b) || (r.a === b && r.b === a));
+// trade routes (tribute from a peace treaty moves goods the same way but is not a trade route: no cap, no prosperity)
+const routesOf = (st, id) => (st.routes || []).filter(r => !r.tribute && (r.a === id || r.b === id));
+const allRoutesOf = (st, id) => (st.routes || []).filter(r => r.a === id || r.b === id);
+const routeBetween = (st, a, b) => (st.routes || []).find(r => !r.tribute && ((r.a === a && r.b === b) || (r.a === b && r.b === a)));
 const routeLeg = (r, id) => r.a === id ? { send: r.ra, q: r.qa, get: r.rb, qg: r.qb, other: r.b, strained: r.sa } : { send: r.rb, q: r.qb, get: r.ra, qg: r.qa, other: r.a, strained: r.sb };
 // per-turn flows of a nation through its routes
 function flowsOf(st, id) {
   const out = {}, inn = {};
-  for (const r of routesOf(st, id)) { const L = routeLeg(r, id); out[L.send] = (out[L.send] || 0) + L.q; inn[L.get] = (inn[L.get] || 0) + L.qg; }
+  for (const r of allRoutesOf(st, id)) { const L = routeLeg(r, id); out[L.send] = (out[L.send] || 0) + L.q; inn[L.get] = (inn[L.get] || 0) + L.qg; }
   return { out, inn };
 }
 // projected per-turn balance of a group (staple / delicacy): production + inflow − outflow − consumption
@@ -2055,13 +2078,13 @@ function sizeDeal(world, st, pid, oid, give, get) {
   const d = adviseTrades(world, st, pid, oid).find(x => x.give === give);
   return { qg: d ? d.qg : Math.max(1, Math.min(R.max || 1, Math.ceil(R.sus / 2) || 1)), qget: null };
 }
-function openRoute(st, a, b, ra, qa, rb, qb) {
+function openRoute(st, a, b, ra, qa, rb, qb, quiet) {
   const r = { id: (st.routeSeq = (st.routeSeq || 0) + 1), a: a.id, b: b.id, ra, qa, rb, qb, start: st.turn, sa: 0, sb: 0 };
   (st.routes || (st.routes = [])).push(r);
   st.stats.trades++; st.stats.routes = (st.stats.routes || 0) + 1;
   const vis = seenBy(st, [a.id, b.id]);
   fx(st, { k: 'route', a: a.id, b: b.id, ra, qa, rb, qb, vis });
-  logEvent(st, `⇄ ${b.id === st.player ? `You and ${a.tribeName}` : `${who(st, a, 1)} and ${who(st, b)}`} opened a trade route: ${resQty(qa, ra)} ⇄ ${resQty(qb, rb)} per turn.`, 'trade', [a.id, b.id], true);
+  if (!quiet) logEvent(st, `⇄ ${b.id === st.player ? `You and ${a.tribeName}` : `${who(st, a, 1)} and ${who(st, b)}`} opened a trade route: ${resQty(qa, ra)} ⇄ ${resQty(qb, rb)} per turn.`, 'trade', [a.id, b.id], true);
   if (a.id === st.player) recordKnow(st, b.id, 'res', { id: rb }); else if (b.id === st.player) recordKnow(st, a.id, 'res', { id: ra });
   return r;
 }
@@ -2071,14 +2094,15 @@ function cutRoute(st, r, why, by) {
   st.routes.splice(i, 1); st.stats.routesCut = (st.stats.routesCut || 0) + 1;
   const A = st.nations[r.a], B = st.nations[r.b];
   fx(st, { k: 'cut', a: r.a, b: r.b, vis: seenBy(st, [r.a, r.b]), why });
-  if (by && why !== 'war') addRep(by, CONFIG.rep.breakRoute);
+  if (by && why !== 'war' && why !== 'expired') addRep(by, CONFIG.rep.breakRoute);
   if (why === 'gone' || !A || !B) return;
+  if (why === 'expired') { logEvent(st, r.tribute ? `${who(st, A, 1)} finished paying tribute to ${who(st, B)}.` : `The trade route between ${B.id === st.player || A.id === st.player ? `you and ${(A.id === st.player ? B : A).tribeName}` : `${who(st, A)} and ${who(st, B)}`} ended as agreed.`, 'trade', [r.a, r.b], true); return; }
   const pair = B.id === st.player ? `you and ${A.tribeName}` : `${who(st, A)} and ${who(st, B)}`;
   const txt = why === 'war' ? `The trade route between ${pair} was cut by war.` : `${who(st, by, 1)} cancelled the trade route with ${who(st, by.id === r.a ? B : A)}${why === 'strain' ? ', unable to keep it supplied' : ''}.`;
   logEvent(st, txt, 'trade', [r.a, r.b], true);
 }
 const cutRoutesBetween = (st, a, b, why, by) => { for (const r of (st.routes || []).slice()) if ((r.a === a && r.b === b) || (r.a === b && r.b === a)) cutRoute(st, r, why, by); };
-const dropRoutesOf = (st, id) => { for (const r of routesOf(st, id)) cutRoute(st, r, 'gone'); };
+const dropRoutesOf = (st, id) => { for (const r of allRoutesOf(st, id)) cutRoute(st, r, 'gone'); };
 // stockpile cap: capTurns of production plus route inflow; food and comforts keep only capEatTurns of eating (they spoil)
 function stockCap(st, n, id) {
   const E = CONFIG.econ, f = st ? flowsOf(st, n.id) : { inn: {} }, c = catOf(id);
@@ -2110,6 +2134,7 @@ function economyTurn(world, st) {
   for (const r of (st.routes || []).slice()) {
     const A = st.nations[r.a], B = st.nations[r.b];
     if (!A || !B || !A.alive || !B.alive) { cutRoute(st, r, 'gone'); continue; }
+    if (r.ends != null && st.turn >= r.ends) { cutRoute(st, r, 'expired'); continue; } // a fixed-term route or tribute runs out
     const sa = Math.min(r.qa, stockOf(A, r.ra)), sb = Math.min(r.qb, stockOf(B, r.rb));
     A.stock[r.ra] = stockOf(A, r.ra) - sa; B.stock[r.ra] = stockOf(B, r.ra) + sa;
     B.stock[r.rb] = stockOf(B, r.rb) - sb; A.stock[r.rb] = stockOf(A, r.rb) + sb;
@@ -2226,11 +2251,12 @@ function validTargets(world, st, nid, type) {
   const n = st.nations[nid];
   const anyone = ids => ids.map(id => ({ key: 'n:' + id, kind: 'nation', id, link: 'any' }));
   if (type === 'spy') return anyone(aliveNations(st).filter(o => o.id !== nid).map(o => o.id));
-  if (type === 'peace') return anyone(warsOf(st, nid).map(w => w.a === nid ? w.b : w.a));
+  if (type === 'peace') return anyone(warsOf(st, nid).filter(w => !inArmistice(w) && !(w.talksCool > st.turn)).map(w => w.a === nid ? w.b : w.a));
+  if (type === 'resume') return anyone(warsOf(st, nid).filter(inArmistice).map(w => w.a === nid ? w.b : w.a));
   return reachOf(world, st, nid, type === 'trade' || type === 'embassy' ? 'contact' : 'war').filter(t => {
-    if (type === 'attack') return t.kind === 'ruin' || !!warBetween(st, nid, t.id) || canRetaliate(st, nid, t.id); // nations only when at war, or striking back at a caught spy
+    if (type === 'attack') return t.kind === 'ruin' || (!!warBetween(st, nid, t.id) && !inArmistice(warBetween(st, nid, t.id))) || canRetaliate(st, nid, t.id); // nations only when at war (not under an armistice), or striking back at a caught spy
     if (t.kind !== 'nation') return false;
-    if (type === 'war') return !warBetween(st, nid, t.id);
+    if (type === 'war') return !warBetween(st, nid, t.id) && (nid === st.player || !napBetween(st, nid, t.id)); // the AI keeps its non-aggression pacts
     const o = st.nations[t.id];
     if (o.isolated || warBetween(st, nid, o.id)) return false;
     if (type === 'trade') return Object.keys(n.resources).length > 0 && routeOk(world, st, nid, o.id);
@@ -2243,7 +2269,7 @@ function offerPeace(world, st, a, b) {
   if (b.id === st.player) { fx(st, { k: 'peaceoffer', a: a.id, b: b.id, vis: true }); st.pending.push({ type: 'peace', from: a.id }); return; }
   const forced = w.b === a.id && scoreFor(w, a.id) >= CONFIG.forcedPeaceScore; // a winning defender imposes peace
   if (forced) endWar(st, w, 'forced');
-  else { const out = {}; if (acceptsPeace(st, w, b, a.id === st.player ? out : null)) endWar(st, w, 'peace');
+  else { const out = {}; if (acceptsPeace(st, w, b, a.id === st.player ? out : null)) aiMakePeace(world, st, w);
     else if (a.id === st.player && out.reason) { const t = `${capFirst(b.tribeName)} rejected your offer of peace: ${out.reason.text}.`; st.answer = t; logEvent(st, t, 'war', [a.id, b.id]); }
     else logEvent(st, `${who(st, b, 1)} rejected peace with ${who(st, a)}.`, 'war', [a.id, b.id]); }
 }
@@ -2260,6 +2286,9 @@ function applyAction(world, st, nid, act, fromPlayer) {
     return;
   }
   if (act.type === 'pass' || !act.target) return;
+  if (act.type === 'talks' && fromPlayer && act.neg) { // concluded negotiations (trade or peace) are the player's action
+    st.answer = act.neg.kind === 'peace' ? concludePeace(world, st, act.neg) : concludeTrade(world, st, act.neg); return; }
+  if (act.type === 'resume') { const w = act.target && warBetween(st, nid, act.target.id); if (w && inArmistice(w)) resumeWar(st, w, nid); return; }
   if (act.type === 'spy' || act.type === 'peace') {
     const o = st.nations[act.target.id];
     if (!o || !o.alive || !validTargets(world, st, nid, act.type).some(t => t.id === o.id)) return;
@@ -2311,6 +2340,279 @@ function applyAction(world, st, nid, act, fromPlayer) {
       if (fromPlayer && out.reason) { st.answer = `${capFirst(o.tribeName)} rejected a union with you: ${out.reason.text}.`; logEvent(st, st.answer, 'ally', [nid, o.id]); }
       else logEvent(st, `${who(st, o, 1)} rejected a union with ${who(st, n)}.`, 'ally', [nid, o.id], true); }
   }
+}
+
+// ---- negotiation --------------------------------------------------------------------
+// Talks run inside one action: rounds of proposals and answers on the current state, judged by the same rules the AI
+// uses elsewhere, with no dice and no side effects (except what a counter-offer reveals). Only the concluded result is
+// applied: for the player's own Trade or Offer peace, as its action; for an AI's offer, after the turn.
+// neg = {kind: 'trade'|'peace', me, o, war?, round, pat, pat0, log: [{by, text}], last (player's last terms),
+//        ai (the AI's standing terms), aiPos (its concession state), status: 'open'|'agreed'|'walked'|'abandoned'|'refused'|'armistice', reason}
+function patienceOf(st, o, me, kind) {
+  const T = CONFIG.talks; let p = T.patience[kind][o.personality] || 3;
+  if (hasTalent(me, 'diplomacy')) p++;
+  if (hasEmbassy(st, me.id, o.id)) p++;
+  if (opinion(st, o.id, me.id) >= 25) p++;
+  if (alarmOf(st, o.id, me.id) >= CONFIG.alarm.levels[0] || grudgeAgainst(st, o.id, me.id)) p--;
+  return Math.max(1, p);
+}
+// the AI's mood: what the player may see of its patience
+const moodOf = neg => { const r = neg.pat / neg.pat0; return r > 0.75 ? 'Eager' : r > 0.5 ? 'Willing' : r > 0.25 ? 'Impatient' : 'Losing patience'; };
+const moodDots = neg => { const k = { Eager: 4, Willing: 3, Impatient: 2, 'Losing patience': 1 }[moodOf(neg)]; return '●'.repeat(k) + '○'.repeat(4 - k); };
+const tq = (q, id) => `${q} ${RESOURCE_BY_ID[id].name}`;
+// ---- trade talks: terms {give, qg, get, qget, dur, sweet: {id, q}|null}, from the player's side
+function tradeTermsText(t, mine = true) {
+  const a = `${tq(t.qg, t.give)} ⇄ ${t.get ? tq(t.qget, t.get) : 'their choice'} per turn`;
+  return a + (t.dur ? ` for ${t.dur} turns` : '') + (t.sweet && t.sweet.q > 0 ? `, plus ${tq(t.sweet.q, t.sweet.id)} at signing` : '');
+}
+// the most of t.get that o would send for the rest of the terms, and why not more
+function tradeMax(st, o, me, t) {
+  const hard = hardReason(st, o, me); if (hard) return { q: 0, reason: hard, hard: true };
+  if (!t.get || qtyOf(o, t.get) < 1) return { q: 0, reason: whyR('none', `we have no ${t.get ? RESOURCE_BY_ID[t.get].name : 'such goods'}`), hard: true };
+  const durF = t.dur ? Math.min(1, t.dur / 10) : 1, L = t.dur ? Math.min(t.dur, 10) : 10;
+  const sweet = t.sweet && t.sweet.q > 0 ? wantOf(st, o, t.sweet.id, t.sweet.q) / L : 0;
+  const worth = (wantOf(st, o, t.give, t.qg) + routeBonus(st, o) * durF + sweet) / askFactor(st, o, me) * (opinion(st, o.id, me.id) > CONFIG.rep.generous ? 1 + CONFIG.rep.generousBonus : 1);
+  const spare = spareOf(st, o, t.get), byValue = Math.min(Math.floor(worth / RESOURCE_BY_ID[t.get].value + 1e-9), fairQ(st, o, t.get, t.give, t.qg) + (sweet > 0 ? Math.floor(sweet / RESOURCE_BY_ID[t.get].value) : 0));
+  const q = Math.max(0, Math.min(spare, byValue));
+  let reason = null;
+  if (q < (t.qget || 1)) reason = spare <= byValue ? (q >= 1 ? whyR('surplus', 'that is all we have beyond our own needs', `they can spare only ${q}`) : whyR('surplus', `we have no ${RESOURCE_BY_ID[t.get].name} to spare`, 'they have none to spare'))
+    : distrusts(st, o, me) ? trustReason(me) : hasPlenty(st, o, t.give) ? whyR('plenty', `we have plenty of ${RESOURCE_BY_ID[t.give].name} already`) : whyR('value', `your offer is worth too little to us (you give ${t.qg * RESOURCE_BY_ID[t.give].value}, you ask ${(t.qget || 1) * RESOURCE_BY_ID[t.get].value})`, 'your offer is worth too little to them');
+  return { q, reason };
+}
+function startTradeTalks(world, st, me, o, init) {
+  const neg = { kind: 'trade', me: me.id, o: o.id, round: 0, log: [], status: 'open', live: hasEmbassy(st, me.id, o.id) && !o.isolated };
+  neg.pat = neg.pat0 = patienceOf(st, o, me, 'trade');
+  if (init) { neg.ai = { ...init }; neg.aiPos = init.qget; neg.byAI = true; neg.log.push({ by: 'them', text: `${capFirst(o.tribeName)} propose: ${tradeTermsText(init)}.` }); }
+  return neg;
+}
+const cost = (neg, c) => { neg.pat -= c; return neg.pat <= 0; };
+function endTalks(st, neg, status, reason) { neg.status = status; neg.reason = reason || null; return neg; }
+// one round: the player proposes terms t; the AI accepts, counters, refuses or walks away
+function tradeRound(world, st, neg, t) {
+  const me = st.nations[neg.me], o = st.nations[neg.o], T = CONFIG.talks;
+  t = { give: t.give, qg: Math.max(1, Math.round(t.qg || 1)), get: t.get || null, qget: Math.max(1, Math.round(t.qget || 1)), dur: t.dur || 0, sweet: t.sweet && t.sweet.q > 0 ? { id: t.sweet.id, q: Math.round(t.sweet.q) } : null };
+  if (!neg.live && !neg.ai) t.get = null; // without an embassy you cannot name their goods until they reveal one
+  neg.round++;
+  neg.log.push({ by: 'you', text: `You offer ${tradeTermsText(t)}.` });
+  // patience: moving toward the AI keeps it; repeating or asking more costs extra
+  const prev = neg.last;
+  if (prev && prev.get === t.get && prev.give === t.give) {
+    const toward = (t.qg > prev.qg || t.qget < prev.qget || (t.sweet ? t.sweet.q : 0) > (prev.sweet ? prev.sweet.q : 0)), greedy = t.qg < prev.qg || t.qget > prev.qget;
+    if (cost(neg, greedy ? 2 : toward ? 0.5 : 1.5)) return walk(st, neg, o);
+  } else if (prev && cost(neg, 1)) return walk(st, neg, o);
+  if (t.get && t.qget * RESOURCE_BY_ID[t.get].value > 1.6 * (t.qg * RESOURCE_BY_ID[t.give].value + (t.sweet ? t.sweet.q * RESOURCE_BY_ID[t.sweet.id].value / 10 : 0)) && cost(neg, 1)) { neg.last = t; return walk(st, neg, o); }
+  neg.last = t;
+  const hard = hardReason(st, o, me); if (hard) return say(neg, o, endTalks(st, neg, 'refused', hard));
+  if (!t.get) { // blind opening: they name what they would send, and reveal it
+    const out = {}, c = counterRoute(st, o, me, t.give, t.qg, true, out);
+    if (!c) return say(neg, o, endTalks(st, neg, 'refused', out.reason));
+    recordKnow(st, o.id, 'res', { id: c.get });
+    const q = Math.max(1, Math.floor(c.qget * T.shade));
+    neg.ai = { ...t, get: c.get, qget: q }; neg.aiPos = q;
+    neg.log.push({ by: 'them', text: `${capFirst(o.tribeName)} counter: ${tradeTermsText(neg.ai)}.` });
+    return neg;
+  }
+  const m = tradeMax(st, o, me, t);
+  if (m.q >= t.qget) { neg.ai = t; neg.log.push({ by: 'them', text: `${capFirst(o.tribeName)} accept.` }); return endTalks(st, neg, 'agreed'); }
+  if (m.q >= 1) { // open low, then concede part of the way toward what they could bear each round
+    const p0 = neg.aiPos;
+    const pos = p0 == null || !neg.ai || neg.ai.get !== t.get ? Math.max(1, Math.floor(m.q * T.shade)) : Math.min(m.q, Math.max(p0 + (p0 < m.q ? 1 : 0), Math.round(p0 + T.concede * (m.q - p0))));
+    neg.aiPos = Math.max(1, Math.min(pos, t.qget - 1)); neg.ai = { ...t, qget: neg.aiPos };
+    neg.log.push({ by: 'them', text: `${capFirst(o.tribeName)} counter: ${tradeTermsText(neg.ai)} — ${m.reason ? m.reason.text : 'that is our offer'}.` });
+    return neg;
+  }
+  // nothing at this price: ask for more of what you send
+  for (let qg = t.qg + 1; qg <= CONFIG.advisor.maxQ; qg++) {
+    const m2 = tradeMax(st, o, me, { ...t, qg, qget: 1 });
+    if (m2.q >= 1) { neg.ai = { ...t, qg, qget: Math.max(1, Math.min(t.qget, Math.floor(m2.q * T.shade))) }; neg.aiPos = neg.ai.qget;
+      neg.log.push({ by: 'them', text: `${capFirst(o.tribeName)} counter: ${tradeTermsText(neg.ai)} — ${m.reason.text}.` }); return neg; }
+  }
+  return say(neg, o, endTalks(st, neg, 'refused', m.reason));
+}
+function say(neg, o, n2) { if (neg.reason) neg.log.push({ by: 'them', text: `${capFirst(o.tribeName)} refuse: ${neg.reason.text}.` }); return neg; }
+function walk(st, neg, o) { neg.log.push({ by: 'them', text: `${capFirst(o.tribeName)} end the talks.` }); return endTalks(st, neg, 'walked', whyR('patience', 'we have lost patience with these talks', 'they lost patience')); }
+// apply concluded trade talks (player's action, or the answer to an AI offer); returns the log line
+function keepTalk(st, neg) { const L = st.talkLog || (st.talkLog = []); L.push({ t: st.turn, kind: neg.kind, o: neg.o, status: neg.status, lines: neg.log.map(l => l.text) }); if (L.length > 5) L.shift(); }
+function concludeTrade(world, st, neg) {
+  keepTalk(st, neg);
+  const me = st.nations[neg.me], o = st.nations[neg.o], n = neg.round;
+  const rounds = `${n} round${n === 1 ? '' : 's'}`;
+  if (neg.status === 'agreed' && neg.ai && neg.ai.get) {
+    const t = neg.ai;
+    if (!o || !o.alive || !me || !me.alive || !(routeOk(world, st, me.id, o.id)) || qtyOf(me, t.give) < 1 ) { const tx = `The deal with ${o ? o.tribeName : 'them'} fell through.`; logEvent(st, tx, 'trade', [neg.me, neg.o]); return tx; }
+    const r = openRoute(st, me, o, t.give, t.qg, t.get, t.qget, true);
+    if (t.dur) r.ends = st.turn + t.dur;
+    if (t.sweet && t.sweet.q > 0) { const q = Math.min(t.sweet.q, stockOf(me, t.sweet.id)); me.stock[t.sweet.id] = stockOf(me, t.sweet.id) - q; o.stock = o.stock || {}; o.stock[t.sweet.id] = stockOf(o, t.sweet.id) + q; }
+    const tx = `⇄ ${n ? `After ${rounds} you and ${o.tribeName} agreed` : `You accepted the offer of ${o.tribeName}`}: ${tradeTermsText(t)}.`;
+    logEvent(st, tx, 'trade', [me.id, o.id]); st.stats.talksAgreed = (st.stats.talksAgreed || 0) + 1; return tx;
+  }
+  if (o && me) setCool(st, 'r', me.id, o.id, neg.last ? neg.last.give : null);
+  if (neg.byAI && o) setCool(st, 'r', o.id, me.id, neg.ai ? neg.ai.get : null);
+  const tx = neg.status === 'abandoned' ? `You broke off trade talks with ${o.tribeName} after ${rounds}.` : `Trade talks with ${o.tribeName} broke down after ${rounds}${neg.reason ? `: ${neg.reason.text}` : ''}.`;
+  logEvent(st, tx, 'trade', [neg.me, neg.o]); st.stats.talksFailed = (st.stats.talksFailed || 0) + 1; return tx;
+}
+
+// ---- peace talks: terms {trib: {from, id, q, turns}, rep: {from, id, q}, cede: {from, tid}, nap: turns, emb: bool}
+const PEACE_KEYS = ['trib', 'rep', 'cede', 'nap', 'emb'];
+function peaceTermsText(st, t, me) {
+  const nm = id => id === me ? 'you' : st.nations[id] ? st.nations[id].name : '?', parts = [];
+  if (t.trib) parts.push(`${nm(t.trib.from)} pay${t.trib.from === me ? '' : 's'} tribute of ${tq(t.trib.q, t.trib.id)} for ${t.trib.turns} turns`);
+  if (t.rep) parts.push(`${nm(t.rep.from)} pay${t.rep.from === me ? '' : 's'} reparations of ${tq(t.rep.q, t.rep.id)}`);
+  if (t.cede) parts.push(`${nm(t.cede.from)} cede${t.cede.from === me ? '' : 's'} ${S_TERR_NAME(t.cede.tid)}`);
+  if (t.nap) parts.push(`no war between ${me < 0 ? 'them' : 'you'} for ${t.nap} turns`);
+  if (t.emb) parts.push('embassies reopen');
+  return parts.length ? parts.join('; ') : 'white peace (no terms)';
+}
+let S_TERR_NAME = tid => 'territory ' + tid; // set by the UI layer to the world's territory names
+// what the terms are worth to o (positive: o gains)
+function peaceValue(st, o, t) {
+  const C = CONFIG.talks, sg = from => from === o.id ? -1 : 1; let v = 0;
+  if (t.trib) v += sg(t.trib.from) * RESOURCE_BY_ID[t.trib.id].value * t.trib.q * t.trib.turns * C.tributeDiscount;
+  if (t.rep) v += sg(t.rep.from) * RESOURCE_BY_ID[t.rep.id].value * t.rep.q;
+  if (t.cede) v += sg(t.cede.from) * C.cedeValue;
+  return v;
+}
+// the least o will settle for (its walk-away point), driven by the war score, upkeep, strength and temper
+function peaceDemand(st, w, o, me) {
+  const C = CONFIG.talks, L = scoreFor(w, o.id); let D = L * C.scoreDemand;
+  if (o.personality === 'aggressive') D = D > 0 ? D * C.aggressiveDemand : D * 0.7;
+  if ((w.a === o.id ? w.upA : w.upB) > CONFIG.war.hurtShare * o.pop) D -= C.hurtRelief;
+  const r = strengthRatio(o, me); if (r < 0.7) D -= C.weakRelief; else if (r > 1.5) D += 10;
+  if (st.turn - w.start >= CONFIG.war.dragOnTurns) D -= 10;
+  if (L <= -CONFIG.forcedPeaceScore) D -= 60;
+  return Math.round(D);
+}
+const warTired = (st, w) => { const A = st.nations[w.a], B = st.nations[w.b], C = CONFIG.talks;
+  return Math.abs(w.score || 0) <= C.tiredScore || (w.upA + w.lossA > C.tiredUpkeep * A.pop && w.upB + w.lossB > C.tiredUpkeep * B.pop); };
+function validPeaceTerms(st, w, t) {
+  const sides = [w.a, w.b];
+  if (t.trib && (!sides.includes(t.trib.from) || !(t.trib.q >= 1) || !(t.trib.turns >= 1))) return false;
+  if (t.rep && (!sides.includes(t.rep.from) || !(t.rep.q >= 1))) return false;
+  if (t.cede) { const F = st.nations[t.cede.from]; if (!F || !sides.includes(F.id) || F.territories.length < 2 || !F.territories.includes(t.cede.tid)) return false; }
+  return true;
+}
+// the terms o would ask for to reach value X
+function peaceAsk(st, w, o, me, X) {
+  const C = CONFIG.talks, t = { nap: C.napTurns };
+  const best = n => Object.keys(n.resources).filter(id => n.resources[id] > 0).sort((a, b) => prodOf(n, b) * RESOURCE_BY_ID[b].value - prodOf(n, a) * RESOURCE_BY_ID[a].value)[0];
+  if (X > 0) { // o demands
+    let left = X;
+    if (X >= C.cedeValue * 0.9 && me.territories.length >= 2) { const tid = [...me.territories].sort((a, b) => st.cap[a] - st.cap[b])[0]; t.cede = { from: me.id, tid }; left -= C.cedeValue; }
+    const id = best(me);
+    if (left > 0 && id) { const v = RESOURCE_BY_ID[id].value; let turns = C.tributeTurns, q = Math.ceil(left / (v * turns * C.tributeDiscount));
+      const cap = Math.max(1, Math.floor(prodOf(me, id))); if (q > cap) { q = cap; turns = Math.min(20, Math.ceil(left / (v * q * C.tributeDiscount))); }
+      t.trib = { from: me.id, id, q, turns }; }
+  } else if (X < -10) { // o offers to pay
+    const id = best(o); if (id) { const v = RESOURCE_BY_ID[id].value, turns = C.tributeTurns; const q = Math.max(1, Math.min(Math.floor(prodOf(o, id)) || 1, Math.floor(-X / (v * turns * C.tributeDiscount))));
+      t.trib = { from: o.id, id, q, turns }; }
+  }
+  return t;
+}
+function startPeaceTalks(world, st, me, o, byAI) {
+  const w = warBetween(st, me.id, o.id); if (!w) return null;
+  const neg = { kind: 'peace', me: me.id, o: o.id, war: w, round: 0, log: [], status: 'open', byAI: !!byAI };
+  neg.pat = neg.pat0 = patienceOf(st, o, me, 'peace');
+  const D = peaceDemand(st, w, o, me), C = CONFIG.talks;
+  neg.walkAway = D; neg.aiPos = D + Math.max(C.peaceMargin, Math.abs(D) * 0.4); // its opening ask, conceding toward D
+  if (byAI) { neg.ai = peaceAsk(st, w, o, me, neg.aiPos); neg.log.push({ by: 'them', text: `${capFirst(o.tribeName)} propose peace: ${peaceTermsText(st, neg.ai, me.id)}.` }); }
+  return neg;
+}
+function peaceRound(world, st, neg, t) {
+  const me = st.nations[neg.me], o = st.nations[neg.o], w = neg.war, C = CONFIG.talks;
+  t = { ...t }; for (const k of PEACE_KEYS) if (!t[k]) delete t[k];
+  neg.round++;
+  if (t.armistice) {
+    neg.log.push({ by: 'you', text: 'You propose an armistice.' });
+    if (warTired(st, w) || neg.walkAway <= 20) { neg.log.push({ by: 'them', text: `${capFirst(o.tribeName)} accept an armistice.` }); neg.ai = { armistice: true }; return endTalks(st, neg, 'armistice'); }
+    neg.log.push({ by: 'them', text: `${capFirst(o.tribeName)} refuse an armistice: we are winning this war (score +${scoreFor(w, o.id)}).` });
+    if (cost(neg, 1)) return walk(st, neg, o); return neg;
+  }
+  if (!validPeaceTerms(st, w, t)) { neg.log.push({ by: 'them', text: 'Those terms cannot be met.' }); if (cost(neg, 1)) return walk(st, neg, o); return neg; }
+  neg.log.push({ by: 'you', text: `You propose: ${peaceTermsText(st, t, me.id)}.` });
+  const v = peaceValue(st, o, t);
+  if (neg.lastV != null) { if (cost(neg, v > neg.lastV ? 0.5 : v === neg.lastV ? 1.5 : 2)) { neg.last = t; return walk(st, neg, o); } }
+  neg.last = t; neg.lastV = v;
+  if (v >= neg.walkAway) { neg.ai = t; neg.log.push({ by: 'them', text: `${capFirst(o.tribeName)} accept.` }); return endTalks(st, neg, 'agreed'); }
+  if (neg.round > 1) neg.aiPos = neg.aiPos - C.concede * (neg.aiPos - neg.walkAway);
+  if (neg.aiPos - neg.walkAway < 4) neg.aiPos = neg.walkAway;
+  neg.ai = peaceAsk(st, w, o, me, Math.max(neg.walkAway, neg.aiPos));
+  const L = scoreFor(w, o.id);
+  neg.log.push({ by: 'them', text: `${capFirst(o.tribeName)} counter: ${peaceTermsText(st, neg.ai, me.id)} — ${L > 0 ? `we are winning (score +${L})` : 'that is what peace is worth to us'}.` });
+  return neg;
+}
+// if talks fail but both sides are tired, an armistice is offered instead
+const armisticeFallback = (st, neg) => neg.kind === 'peace' && neg.status !== 'agreed' && neg.status !== 'armistice' && warTired(st, neg.war);
+// move one territory (never a nation's last); its people go with it
+function cedeTerritory(world, st, tid, from, to) {
+  if (!from || !to || from.territories.length < 2 || !from.territories.includes(tid)) return false;
+  const share = st.cap[tid] / Math.max(1, capacityOf(st, from)), moved = Math.round(from.pop * share);
+  from.pop -= moved; to.pop += moved; from.prevPop = Math.max(0, (from.prevPop || 0) - moved); to.prevPop = (to.prevPop || 0) + moved;
+  from.territories = from.territories.filter(x => x !== tid); to.territories.push(tid); st.owner[tid] = to.id;
+  for (const r of world.territories[tid].resources || []) { const q = Math.min(from.resources[r.id] || 0, r.qty); if (q > 0) { from.resources[r.id] -= q; if (!from.resources[r.id]) delete from.resources[r.id]; to.resources[r.id] = (to.resources[r.id] || 0) + q; } }
+  from.inland = inlandOf(st, from); to.inland = inlandOf(st, to);
+  st.stats.ceded = (st.stats.ceded || 0) + 1;
+  return true;
+}
+function tributeRoute(st, from, to, id, q, turns) {
+  const r = { id: (st.routeSeq = (st.routeSeq || 0) + 1), a: from.id, b: to.id, ra: id, qa: q, rb: id, qb: 0, start: st.turn, sa: 0, sb: 0, tribute: true, ends: st.turn + turns };
+  (st.routes || (st.routes = [])).push(r); st.stats.tributes = (st.stats.tributes || 0) + 1; return r;
+}
+// make peace on agreed terms (any two nations); returns the terms text
+function applyPeace(world, st, w, t, detailsVisible) {
+  const A = st.nations[w.a], B = st.nations[w.b], N = id => st.nations[id], other = id => id === w.a ? B : A;
+  if (t.trib) tributeRoute(st, N(t.trib.from), other(t.trib.from), t.trib.id, t.trib.q, t.trib.turns);
+  if (t.rep) { const F = N(t.rep.from), T0 = other(t.rep.from), q = Math.min(t.rep.q, Math.floor(stockOf(F, t.rep.id))); if (q > 0) { F.stock[t.rep.id] -= q; T0.stock = T0.stock || {}; T0.stock[t.rep.id] = stockOf(T0, t.rep.id) + q; } }
+  if (t.cede) cedeTerritory(world, st, t.cede.tid, N(t.cede.from), other(t.cede.from));
+  if (t.nap) (st.naps || (st.naps = [])).push({ a: w.a, b: w.b, until: st.turn + t.nap });
+  if (t.emb) for (const [x, y] of [[w.a, w.b], [w.b, w.a]]) (st.embassies[x] || (st.embassies[x] = {}))[y] = st.turn;
+  w.terms = t; endWar(st, w, 'agreed');
+}
+const napBetween = (st, a, b) => (st.naps || []).find(p => p.until > st.turn && ((p.a === a && p.b === b) || (p.a === b && p.b === a)));
+function startArmistice(st, w) {
+  w.armistice = { start: st.turn, until: st.turn + CONFIG.talks.armisticeTurns };
+  const S0 = st.stats.armistice || (st.stats.armistice = { made: 0, resumed: 0, peace: 0 }); S0.made++;
+  const A = st.nations[w.a], B = st.nations[w.b];
+  logEvent(st, `🏳 ${B.id === st.player || A.id === st.player ? `You and ${(A.id === st.player ? B : A).tribeName}` : `${who(st, A, 1)} and ${who(st, B)}`} agreed an armistice for ${CONFIG.talks.armisticeTurns} turns.`, 'ally', [w.a, w.b]);
+}
+const inArmistice = w => !!(w && w.armistice && w.end == null);
+function resumeWar(st, w, by) {
+  w.armistice = null; w.last = st.turn; (st.stats.armistice || (st.stats.armistice = { made: 0, resumed: 0, peace: 0 })).resumed++;
+  const o = st.nations[by === w.a ? w.b : w.a];
+  logEvent(st, `⚔ ${who(st, st.nations[by], 1)} resumed hostilities against ${who(st, o)}.`, 'war', [w.a, w.b]);
+  if (o.id === st.player) st.pending.push({ type: 'war', from: by, resumed: true });
+}
+function concludePeace(world, st, neg) {
+  const me = st.nations[neg.me], o = st.nations[neg.o], n = neg.round, rounds = `${n} round${n === 1 ? '' : 's'}`;
+  const w = warBetween(st, neg.me, neg.o); // the live war (talks may hold a copy)
+  if (!w || w.end != null) return '';
+  keepTalk(st, neg);
+  if (neg.status === 'agreed' && neg.ai && validPeaceTerms(st, w, neg.ai)) {
+    const txt = peaceTermsText(st, neg.ai, me.id);
+    applyPeace(world, st, w, neg.ai);
+    const tx = `🕊 ${n ? `After ${rounds} you and ${o.tribeName}` : `You and ${o.tribeName}`} made peace: ${txt}.`; logEvent(st, tx, 'ally', [me.id, o.id]); return tx;
+  }
+  if (neg.status === 'armistice') { startArmistice(st, w); return `🏳 Armistice with ${o.tribeName} for ${CONFIG.talks.armisticeTurns} turns.`; }
+  w.talksCool = st.turn + CONFIG.talks.cooldown;
+  const tx = neg.status === 'abandoned' ? `You broke off peace talks with ${o.tribeName} after ${rounds}; the war goes on.` : `Peace talks with ${o.tribeName} failed after ${rounds}${neg.reason ? `: ${neg.reason.text}` : ''}; the war goes on.`;
+  logEvent(st, tx, 'war', [me.id, o.id]); return tx;
+}
+// AI-to-AI peace: the same leverage, settled at once with typical terms
+function aiPeaceTerms(st, w) {
+  const sc = w.score || 0, win = sc >= 0 ? st.nations[w.a] : st.nations[w.b], lose = win.id === w.a ? st.nations[w.b] : st.nations[w.a], L = Math.abs(sc), C = CONFIG.talks;
+  const t = { nap: C.napTurns };
+  if (L >= 40 && lose.territories.length >= 2 && rnd(st) < 0.35) t.cede = { from: lose.id, tid: [...lose.territories].sort((a, b) => st.cap[a] - st.cap[b])[0] };
+  else if (L >= 15) { const id = Object.keys(lose.resources).filter(x => lose.resources[x] > 0).sort((a, b) => prodOf(lose, b) - prodOf(lose, a))[0];
+    if (id) t.trib = { from: lose.id, id, q: Math.max(1, Math.round(prodOf(lose, id) * 0.3)), turns: C.tributeTurns }; }
+  else if (L > 0) { const id = Object.keys(lose.stock || {}).sort((a, b) => stockOf(lose, b) * RESOURCE_BY_ID[b].value - stockOf(lose, a) * RESOURCE_BY_ID[a].value)[0];
+    if (id && stockOf(lose, id) >= 2) t.rep = { from: lose.id, id, q: Math.floor(stockOf(lose, id) * 0.3) || 1 }; }
+  return t;
+}
+function aiMakePeace(world, st, w) {
+  const t = aiPeaceTerms(st, w), A = st.nations[w.a], B = st.nations[w.b], any = t.trib || t.rep || t.cede;
+  const seen = st.player != null && (hasEmbassy(st, st.player, w.a) || hasEmbassy(st, st.player, w.b));
+  const txt = peaceTermsText(st, t, -1);
+  applyPeace(world, st, w, t);
+  logEvent(st, `🕊 ${who(st, A, 1)} and ${who(st, B)} made peace${any ? (seen ? `: ${txt}` : ' with terms') : ''}.`, 'ally', [w.a, w.b]);
 }
 
 // ---- AI -----------------------------------------------------------------------------
@@ -2528,7 +2830,7 @@ function finishTurn(world, st, rec) {
       collapseIfNeeded(world, st, n);
     }
     payWarUpkeep(world, st);
-    warUpkeep(st);
+    warUpkeep(st, world);
     const me = st.player != null ? st.nations[st.player] : null;
     st.history.push({ t: st.turn, pop: me && me.alive ? me.pop : 0, nations: aliveNations(st).length });
     if (st.history.length > 500) st.history.shift();
@@ -2542,15 +2844,19 @@ function finishTurn(world, st, rec) {
 }
 
 // A proposal from an AI to the player, answered after the turn.
-function resolveProposal(world, st, p, accept) {
+// With neg (talks the player held over the offer), the talks' outcome is applied instead of a plain yes or no.
+function resolveProposal(world, st, p, accept, neg) {
   const a = st.nations[p.from], me = st.nations[st.player];
   if (!a || !a.alive || !me || !me.alive) return false;
   if (p.type === 'war' || p.type === 'caught') return true;
   if (p.type === 'peace') {
-    const w = warBetween(st, a.id, me.id); if (!w) return false;
-    if (accept) endWar(st, w, 'peace'); else logEvent(st, `You rejected peace with ${a.tribeName}.`, 'war', [me.id, a.id]);
+    const w = warBetween(st, a.id, me.id); if (!w || w.end != null) return false;
+    if (neg) { st.answer = concludePeace(world, st, neg); return true; }
+    if (accept) { const n0 = startPeaceTalks(world, st, me, a, true); n0.status = 'agreed'; concludePeace(world, st, n0); } // accept their opening terms
+    else logEvent(st, `You rejected peace with ${a.tribeName}.`, 'war', [me.id, a.id]);
     return true;
   }
+  if ((p.type === 'route' || p.type === 'trade') && neg) { if (!routeOk(world, st, a.id, me.id)) return false; st.answer = concludeTrade(world, st, neg); return true; }
   if (!(p.type === 'ally' ? reaches(world, st, a.id, me.id, 'war') || reaches(world, st, me.id, a.id, 'war') : routeOk(world, st, a.id, me.id) || routeBetween(st, a.id, me.id))) return false;
   if (!accept) { setCool(st, p.type === 'ally' ? 'a' : 'r', a.id, me.id, p.type === 'ally' ? null : p.give); logEvent(st, `You declined ${p.type === 'ally' ? 'a union' : 'a trade route'} offered by ${a.tribeName}.`, p.type === 'ally' ? 'ally' : 'trade', [me.id, a.id]); return true; }
   if (p.type === 'route' || p.type === 'trade') {
@@ -2953,7 +3259,7 @@ const sw = c => `<span class="sw" style="background:${c}"></span>`;
 const rb = id => { const R = RESOURCE_BY_ID[id]; return `<span class="rb c-${R.category}">${R.code}</span>`; };
 function trendOf(n) { return n.prevPop > 0 ? (n.pop - n.prevPop) / n.prevPop : 0; }
 const fmtTrend = r => `<span class="${r >= 0 ? 'up' : 'down'}">${r >= 0 ? '▲ +' : '▼ '}${(r * 100).toFixed(1)}%</span>`;
-const ACT_NAMES = { learn: 'Learn', trade: 'Trade', attack: 'Attack', war: 'Declare war', peace: 'Offer peace', embassy: 'Diplomacy', spy: 'Spy', ally: 'Ally', isolate: 'Isolate', pass: 'Pass' };
+const ACT_NAMES = { learn: 'Learn', trade: 'Trade', attack: 'Attack', war: 'Declare war', peace: 'Offer peace', embassy: 'Diplomacy', spy: 'Spy', ally: 'Ally', isolate: 'Isolate', pass: 'Pass', resume: 'Resume hostilities', talks: 'Talks' };
 
 // What the player can see of a nation: everything for self or via embassy, otherwise the known facts.
 function viewOf(n) {
@@ -2999,7 +3305,23 @@ function warItem(w) {
   }
   let cost = '';
   if (mine) { const me = g.nations[pl]; cost = `<div class="warcost">This war costs you about ${fmtPop(me.pop * upkeepRate(me))} people per turn${w.a === pl ? ` · you may take land at +${CONFIG.conquestWarScore}` : ''}.</div>`; }
-  return `<li${mine ? ' class="mine"' : ''}><b>${nm(A)}</b> vs <b>${nm(B)}</b>: ${score}${bar || '<br>'}<small>since turn ${w.start} · ${meta}</small>${cost}</li>`;
+  const arm = inArmistice(w) ? `<span class="wterms">🏳 Armistice: ${w.armistice.until - g.turn} turn${w.armistice.until - g.turn === 1 ? '' : 's'} left, then peace${mine && !S.play ? '' : ''}</span>${mine && !S.play && !g.playerFallen ? `<button type="button" class="sm" data-resume="${w.a === pl ? w.b : w.a}">Resume hostilities</button>` : ''}` : '';
+  const cool = mine && w.talksCool > g.turn ? `<span class="wterms">No new peace talks until turn ${w.talksCool}</span>` : '';
+  return `<li${mine ? ' class="mine"' : ''}><b>${nm(A)}</b> vs <b>${nm(B)}</b>: ${score}${bar || '<br>'}<small>since turn ${w.start} · ${meta}</small>${arm}${cool}${cost}</li>`;
+}
+// peace terms still running that the player may see: tribute, non-aggression pacts
+function treatyLines(g) {
+  const pl = g.player, seen = (a, b) => pl != null && (a === pl || b === pl || hasEmbassy(g, pl, a) || hasEmbassy(g, pl, b)), nm = id => id === pl ? 'You' : g.nations[id] ? g.nations[id].name : '?', L = [];
+  for (const r of g.routes || []) if (r.tribute && seen(r.a, r.b)) L.push(`${nm(r.a)} → ${r.b === pl ? 'you' : nm(r.b)}: tribute ${resQty(r.qa, r.ra)}/turn, ${r.ends - g.turn} turn${r.ends - g.turn === 1 ? '' : 's'} left`);
+  for (const p of g.naps || []) if (p.until > g.turn && seen(p.a, p.b)) L.push(`${nm(p.a)} and ${p.b === pl ? 'you' : nm(p.b)}: no war for ${p.until - g.turn} more turn${p.until - g.turn === 1 ? '' : 's'}`);
+  return L;
+}
+function treatyHtml(g) { const L = treatyLines(g); return L.length ? `<h3>Treaties</h3><ul class="wars">${L.map(x => `<li><small>${esc(x)}</small></li>`).join('')}</ul>` : ''; }
+function bindResume(el) {
+  el.querySelectorAll('[data-resume]').forEach(b => b.onclick = () => {
+    const g = G(), o = g.nations[+b.dataset.resume], t = validTargets(S.world, g, g.player, 'resume').find(t => t.id === o.id); if (!t || S.play) return;
+    modal(`<h2>Resume hostilities?</h2><p>End the armistice with <b>${esc(o.name)}</b> and take up the war again. Everyone will know. This uses your turn.</p>`, [['Keep the armistice', false], ['Resume hostilities', true]], ok => { if (ok) playTurn({ type: 'resume', target: t }); });
+  });
 }
 function warLine(n) {
   const ws = warsOf(G(), n.id); if (!ws.length) return '';
@@ -3036,7 +3358,7 @@ function quickActions(n) {
     const ok = !S.play && (!me.isolated || (type === 'attack' && canRetaliate(g, me.id, n.id))) && validTargets(S.world, g, me.id, type).some(t => t.key === key);
     let why = '';
     if (!ok) why = me.isolated ? 'you are isolated' : n.isolated && type !== 'attack' ? 'they are isolated'
-      : type === 'attack' && !warBetween(g, me.id, n.id) ? 'declare war first' : type === 'peace' ? 'not at war' : type === 'war' && warBetween(g, me.id, n.id) ? 'already at war'
+      : type === 'attack' && !warBetween(g, me.id, n.id) ? 'declare war first' : type === 'peace' ? (() => { const w = warBetween(g, me.id, n.id); return !w ? 'not at war' : inArmistice(w) ? 'armistice' : 'talks on hold'; })() : type === 'war' && warBetween(g, me.id, n.id) ? 'already at war'
       : (type === 'trade' || type === 'embassy' || type === 'ally') && warBetween(g, me.id, n.id) ? 'at war'
       : type === 'trade' && routeBetween(g, me.id, n.id) ? 'route open' : type === 'trade' && (routesOf(g, me.id).length >= CONFIG.routes.max || routesOf(g, n.id).length >= CONFIG.routes.max) ? 'route limit'
       : type === 'ally' && !hasEmbassy(g, me.id, n.id) ? 'needs an embassy' : type === 'embassy' && hasEmbassy(g, me.id, n.id) ? 'already open' : 'out of reach';
@@ -3071,6 +3393,7 @@ function renderMe() {
   el.querySelectorAll('[data-cancel]').forEach(b => b.onclick = () => cancelMyRoute(+b.dataset.cancel));
   if ($('advisor')) $('advisor').onclick = () => { useDeal(S.advice); $('act').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
   el.querySelectorAll('[data-abandon]').forEach(b => b.onclick = () => modal(`<h2>Abandon your study?</h2><p>All progress on ${esc(TALENT_BY_ID[me.study.talent].name)} is lost. It does not use your turn.</p>`, [['Keep studying', false], ['Abandon', true]], ok => { if (ok) { abandonStudy(S.game, S.game.nations[S.game.player]); save(); renderAll(); } }));
+  bindResume(el);
 }
 function alarmHtml(g, me) {
   const al = maxAlarmToward(g, me.id), lab = alarmLabel(al), pk = pactsAgainst(g, me.id);
@@ -3174,7 +3497,7 @@ function renderActions() {
   const qv = $('qg');
   if (qv) qv.onchange = () => { S.choice.qg = +qv.value; renderActions(); };
 
-  $('end').onclick = () => { const a = readyAction(); if (a) playTurn(a); };
+  $('end').onclick = () => { const a = readyAction(); if (!a) return; if (a.type === 'trade' || a.type === 'peace') return startPlayerTalks(); playTurn(a); };
 }
 const TARGETED = ['trade', 'war', 'attack', 'embassy', 'spy', 'ally', 'peace'];
 function embassyText(me, o) {
@@ -3274,8 +3597,8 @@ function readyAction() {
 }
 function endLabel() {
   const c = S.choice; if (!c || !c.type) return 'Pass and end turn';
-  const names = { learn: 'Start studying', trade: c.get ? 'Request route' : 'Offer route', attack: 'Attack', war: 'Declare war', peace: 'Offer peace', spy: 'Send spy', ally: 'Propose union', embassy: 'Open embassy', isolate: playerNation()?.isolated ? 'End isolation' : 'Isolate', pass: 'Pass' };
-  return `${names[c.type]} and end turn`;
+  const names = { learn: 'Start studying', trade: 'Open trade talks', attack: 'Attack', war: 'Declare war', peace: 'Open peace talks', spy: 'Send spy', ally: 'Propose union', embassy: 'Open embassy', isolate: playerNation()?.isolated ? 'End isolation' : 'Isolate', pass: 'Pass' };
+  return c.type === 'trade' || c.type === 'peace' ? names[c.type] : `${names[c.type]} and end turn`;
 }
 function chooseTarget(t) { if (!t || !S.choice) return; S.choice.target = t; S.choice.give = S.choice.get = S.choice.qg = S.choice.qget = null; renderActions(); draw(); }
 
@@ -3297,6 +3620,7 @@ function renderInfo() {
     chooseTarget(currentTargets().find(t => t.key === b.dataset.key));
     $('act').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   });
+  bindResume(el);
 }
 
 function renderBoard() {
@@ -3314,7 +3638,8 @@ function renderBoard() {
 function renderWars() {
   const g = G(), el = $('wars'); if (!g) return;
   const ws = activeWars(g), ended = (g.wars || []).length - ws.length;
-  el.innerHTML = `<h3>World wars · ${ws.length} active${ended ? `, ${ended} ended` : ''}</h3>${ws.length ? `<ul class="wars">${ws.map(warItem).join('')}</ul>` : '<p class="none">The world is at peace.</p>'}`;
+  el.innerHTML = `<h3>World wars · ${ws.length} active${ended ? `, ${ended} ended` : ''}</h3>${ws.length ? `<ul class="wars">${ws.map(warItem).join('')}</ul>` : '<p class="none">The world is at peace.</p>'}${treatyHtml(g)}`;
+  bindResume(el);
 }
 // repeated identical lines on consecutive turns shown once with a counter: [{e, n, first, last}], oldest first
 function collapseLog(entries) {
@@ -3386,6 +3711,7 @@ function showProposals(limit = Infinity, done) {
   if (p.type === 'war') return modal(`<h2>⚔ War declared on you</h2><p><b>${who}</b> have declared war on you. They may attack from next turn. You may attack them too, or offer peace.</p>`, [['Understood', true]], next);
   if (p.type === 'caught') return modal(`<h2>You caught a spy</h2><p>You caught a spy sent by <b>${who}</b>! You may attack them this turn without declaring war${playerNation() && playerNation().isolated ? ', and without leaving isolation' : ''}.</p>`, [['Understood', true]], v => { next(v); S.choice = { type: 'attack' }; renderActions(); draw(); });
   const isRoute = p.type === 'route' || p.type === 'trade';
+  if ((isRoute && g.nations[g.player] && qtyOf(g.nations[g.player], p.get) >= 1) || p.type === 'peace') return proposalTalks(p, () => { save(); refreshMap(); renderAll(); showProposals(limit - 1, done); });
   const body = isRoute
     ? `<p><b>${who}</b> propose a trade route: they send <b>${p.qg || 1} ${esc(RESOURCE_BY_ID[p.give].name)}</b> per turn, you send <b>${p.qget || 1} ${esc(RESOURCE_BY_ID[p.get].name)}</b> per turn.</p><p class="sub">You can spare about ${spareOf(g, g.nations[g.player], p.get)} ${esc(RESOURCE_BY_ID[p.get].name)} per turn. The route runs until either side cancels or war cuts it.</p>`
     : p.type === 'peace' ? (p.forced ? `<p><b>${who}</b> are beaten (war score ${(() => { const w = warBetween(g, a.id, g.player); return w ? '+' + scoreFor(w, g.player) : ''; })()} for you) and must accept peace if you grant it. Decline to keep raiding them.</p>` : `<p><b>${who}</b> offer to end the war between you.</p>`)
@@ -3398,6 +3724,155 @@ function modal(html, buttons, cb) {
   m.hidden = false;
   m.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { m.hidden = true; m.innerHTML = ''; cb(buttons[+b.dataset.i][1]); });
   const last = [...m.querySelectorAll('.btns button:not([disabled])')].pop(); if (last) last.focus();
+}
+
+/* ---------------------------- negotiation sheet ---------------------------- */
+// One sheet for trade and peace talks. Rounds run on the live state (no dice, nothing applied); the outcome is applied
+// when the sheet closes: as the player's action (their own Trade or Offer peace) or as the answer to an AI's offer.
+// onEnd(neg) is called with the concluded talks, or onEnd(null) if the player left before the first round.
+const TALK_DURS = [0, 5, 10, 20], NAP_OPTS = [0, 5, 10, 20];
+function openTalks(neg, draft, onEnd) {
+  S.talk = { neg, draft, onEnd, fallback: false };
+  renderTalks();
+}
+function talkResOpts(ids, sel, none) {
+  return (none ? `<option value="">${esc(none)}</option>` : '') + ids.map(id => `<option value="${id}"${id === sel ? ' selected' : ''}>${esc(RESOURCE_BY_ID[id].name)} (${RESOURCE_BY_ID[id].value})</option>`).join('');
+}
+const stepper = (k, v, lbl) => `<span class="stp" data-k="${k}"><button type="button" class="sm" data-d="-1" aria-label="less ${esc(lbl)}">−</button><b>${v}</b><button type="button" class="sm" data-d="1" aria-label="more ${esc(lbl)}">+</button></span>`;
+// fairness of trade terms from the player's side: value given (with sweetener spread over the term) vs value asked
+function tradeFair(t) {
+  if (!t.give || !t.get) return null;
+  const L = t.dur ? Math.min(t.dur, 10) : 10, give = t.qg * RESOURCE_BY_ID[t.give].value + (t.sweet && t.sweet.q > 0 ? t.sweet.q * RESOURCE_BY_ID[t.sweet.id].value / L : 0), get = t.qget * RESOURCE_BY_ID[t.get].value;
+  const r = give / Math.max(1, get);
+  return { r, give: Math.round(give * 10) / 10, get, label: r >= 1.25 ? 'generous' : r >= 0.85 ? 'fair' : r >= 0.6 ? 'hard bargain' : 'greedy' };
+}
+function fairMeter(pos, label, sub) { // pos 0..1, 0.5 = even
+  const p = Math.max(0, Math.min(1, pos));
+  return `<div class="fair"><span class="fbar" role="img" aria-label="fairness: ${esc(label)}"><i style="left:${(p * 100).toFixed(1)}%"></i></span><small><b>${esc(label)}</b>${sub ? ' · ' + sub : ''}</small></div>`;
+}
+function renderTalks() {
+  const T = S.talk, neg = T.neg, g = G(), me = g.nations[neg.me], o = g.nations[neg.o], d = T.draft, m = $('modal');
+  const open = neg.status === 'open', peace = neg.kind === 'peace';
+  const lines = neg.log.map(l => `<li class="${l.by}">${esc(l.text)}</li>`).join('') || `<li class="sys">${peace ? 'Set your terms for peace and propose them.' : 'Set your terms and propose them.'}</li>`;
+  let terms = '', meter = '';
+  if (!peace) {
+    const myIds = Object.keys(me.resources).filter(id => me.resources[id] > 0);
+    const v = viewOf(o), theirIds = neg.live ? Object.keys(o.resources).filter(id => o.resources[id] > 0) : Object.keys(v.resources || {});
+    const blind = !neg.live && !neg.ai;
+    const stores = Object.keys(me.stock || {}).filter(id => stockOf(me, id) >= 1);
+    terms = `<div class="tterms">
+      <label>You send ${stepper('qg', d.qg, 'you send')} <select id="tk-give">${talkResOpts(myIds, d.give)}</select></label>
+      <label>They send ${blind ? '<span class="sub">their choice (no embassy: they will name it)</span>' : `${stepper('qget', d.qget, 'they send')} <select id="tk-get">${talkResOpts(theirIds, d.get)}</select>`}</label>
+      <label>For <select id="tk-dur">${TALK_DURS.map(x => `<option value="${x}"${x === (d.dur || 0) ? ' selected' : ''}>${x ? x + ' turns' : 'open-ended'}</option>`).join('')}</select></label>
+      <label>Sweetener ${stepper('sq', d.sweet ? d.sweet.q : 0, 'sweetener')} <select id="tk-sw">${talkResOpts(stores, d.sweet && d.sweet.id, 'none')}</select><small class="sub"> once, from your stores</small></label></div>`;
+    const f = blind ? null : tradeFair({ ...d, get: d.get });
+    meter = f ? fairMeter(0.5 + (f.r - 1) / 1.5, f.label, `you give ${f.give} for ${f.get} per turn`) : '';
+  } else {
+    const w = neg.war, sc = scoreFor(w, me.id), nmOpt = (val, sel, lbl) => `<option value="${val}"${String(val) === String(sel) ? ' selected' : ''}>${esc(lbl)}</option>`;
+    const payer = k => d[k] ? (d[k].from === me.id ? 'me' : 'them') : '';
+    const resFor = who => who === 'me' ? Object.keys(me.resources).filter(id => me.resources[id] > 0) : Object.keys(neg.live || hasEmbassy(g, me.id, o.id) ? o.resources : (viewOf(o).resources || {}));
+    const repIds = who => who === 'me' ? Object.keys(me.stock || {}).filter(id => stockOf(me, id) >= 1) : resFor('them');
+    const cedeOpts = [[me, 'You cede'], [o, `${o.name} cedes`]].filter(([n]) => n.territories.length >= 2).flatMap(([n, l]) => n.territories.map(tid => nmOpt(`${n.id}:${tid}`, d.cede ? `${d.cede.from}:${d.cede.tid}` : '', `${l} ${S.world.territories[tid].name}`))).join('');
+    terms = `<div class="tterms">
+      <label>Tribute <select id="tk-tp">${nmOpt('', payer('trib'), 'none')}${nmOpt('me', payer('trib'), 'you pay')}${nmOpt('them', payer('trib'), 'they pay')}</select>
+        ${d.trib ? `${stepper('tq', d.trib.q, 'tribute')} <select id="tk-tr">${talkResOpts(resFor(payer('trib')), d.trib.id)}</select> per turn for ${stepper('tt', d.trib.turns, 'tribute turns')} turns` : ''}</label>
+      <label>Reparations <select id="tk-rp">${nmOpt('', payer('rep'), 'none')}${nmOpt('me', payer('rep'), 'you pay')}${nmOpt('them', payer('rep'), 'they pay')}</select>
+        ${d.rep ? `${stepper('rq', d.rep.q, 'reparations')} <select id="tk-rr">${talkResOpts(repIds(payer('rep')), d.rep.id)}</select> once` : ''}</label>
+      <label>Land <select id="tk-cede">${nmOpt('', '', 'no land changes hands')}${cedeOpts}</select></label>
+      <label>No war for <select id="tk-nap">${NAP_OPTS.map(x => nmOpt(x, d.nap || 0, x ? x + ' turns' : 'no pact')).join('')}</select></label>
+      <label><input type="checkbox" id="tk-emb"${d.emb ? ' checked' : ''}> Reopen embassies</label></div>`;
+    const val = peaceValue(g, o, d);
+    meter = fairMeter(0.5 + val / 300, val > 10 ? 'they gain' : val < -10 ? 'you gain' : 'even', `war score ${sc > 0 ? 'you +' + sc : sc < 0 ? esc(o.name) + ' +' + -sc : 'even'}`);
+  }
+  const done = !open;
+  const fb = done && T.fallback;
+  const btns = done ? (fb ? `<button type="button" data-tk="nofb">Continue the war</button><button type="button" class="pri" data-tk="fb">Accept armistice (${CONFIG.talks.armisticeTurns} turns)</button>`
+      : `<button type="button" class="pri" data-tk="close">${neg.byAI && neg.status !== 'agreed' && neg.round === 0 ? 'Close' : 'Continue'}</button>`)
+    : `<button type="button" data-tk="walk">${neg.round || neg.byAI ? 'Walk away' : 'Cancel'}</button>${peace ? '<button type="button" data-tk="arm">Propose armistice</button>' : ''}<button type="button" data-tk="acc"${neg.ai ? '' : ' disabled'}>Accept their terms</button><button type="button" class="pri" data-tk="prop">Propose</button>`;
+  m.innerHTML = `<div class="dlg sheet talks" role="dialog" aria-modal="true" aria-labelledby="tkh">
+    <h2 id="tkh">${sw(o.color)}${peace ? 'Peace talks' : 'Trade talks'} with ${esc(o.name)}</h2>
+    <p class="sub">${esc(capFirst(o.tribeName))} · <span class="mood" title="their patience">${moodDots(neg)} ${esc(moodOf(neg))}</span> · round ${neg.round}${!peace && !neg.live ? ' · no embassy: you cannot see their goods' : ''}</p>
+    <ol class="tlog" id="tk-log">${lines}</ol>
+    ${done ? `<p class="tres"><b>${esc(talkOutcome(neg))}</b></p>` : terms + meter}
+    <div class="btns">${btns}</div></div>`;
+  m.hidden = false;
+  m.querySelectorAll('.btns button').forEach((b, i) => { b.dataset.i = i; }); // same indexing as other dialogs
+  const lg = $('tk-log'); if (lg) lg.scrollTop = lg.scrollHeight;
+  bindTalks();
+}
+function talkOutcome(neg) {
+  const o = G().nations[neg.o];
+  return neg.status === 'agreed' ? (neg.kind === 'peace' ? `Agreed: ${peaceTermsText(G(), neg.ai, neg.me)}.` : `Agreed: ${tradeTermsText(neg.ai)}.`)
+    : neg.status === 'armistice' ? `Armistice for ${CONFIG.talks.armisticeTurns} turns.` : neg.status === 'walked' ? `${capFirst(o.tribeName)} ended the talks.`
+    : neg.status === 'abandoned' ? 'You walked away.' : `No agreement${neg.reason ? ': ' + neg.reason.text : ''}.`;
+}
+function bindTalks() {
+  const T = S.talk, neg = T.neg, d = T.draft, g = G(), me = g.nations[neg.me], o = g.nations[neg.o], m = $('modal');
+  const re = () => renderTalks(), val = id => $(id) ? $(id).value : null;
+  m.querySelectorAll('.stp').forEach(sp => sp.querySelectorAll('[data-d]').forEach(b => b.onclick = () => {
+    const k = sp.dataset.k, dd = +b.dataset.d, cl = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+    if (k === 'qg') d.qg = cl(d.qg + dd, 1, CONFIG.advisor.maxQ);
+    else if (k === 'qget') d.qget = cl(d.qget + dd, 1, CONFIG.advisor.maxQ);
+    else if (k === 'sq') { const id = d.sweet && d.sweet.id || val('tk-sw') || Object.keys(me.stock || {}).find(x => stockOf(me, x) >= 1); if (!id) return; const q = cl((d.sweet ? d.sweet.q : 0) + dd, 0, Math.floor(stockOf(me, id))); d.sweet = q ? { id, q } : null; }
+    else if (k === 'tq') d.trib.q = cl(d.trib.q + dd, 1, 99);
+    else if (k === 'tt') d.trib.turns = cl(d.trib.turns + dd, 1, 30);
+    else if (k === 'rq') d.rep.q = cl(d.rep.q + dd, 1, d.rep.from === me.id ? Math.max(1, Math.floor(stockOf(me, d.rep.id))) : 999);
+    re();
+  }));
+  const on = (id, f) => { if ($(id)) $(id).onchange = () => { f($(id).value, $(id)); re(); }; };
+  on('tk-give', v => { d.give = v; }); on('tk-get', v => { d.get = v; }); on('tk-dur', v => { d.dur = +v; });
+  on('tk-sw', v => { d.sweet = v ? { id: v, q: Math.min(Math.max(1, d.sweet ? d.sweet.q : 1), Math.floor(stockOf(me, v))) } : null; });
+  const party = v => v === 'me' ? me : o;
+  const firstRes = (n, stock) => { const ids = n === me ? Object.keys(stock ? me.stock || {} : me.resources).filter(id => stock ? stockOf(me, id) >= 1 : me.resources[id] > 0) : Object.keys(hasEmbassy(g, me.id, o.id) ? o.resources : (viewOf(o).resources || {})); return ids[0]; };
+  on('tk-tp', v => { if (!v) { delete d.trib; return; } const n = party(v), id = firstRes(n); d.trib = id ? { from: n.id, id, q: 2, turns: CONFIG.talks.tributeTurns } : undefined; if (!id) delete d.trib; });
+  on('tk-tr', v => { d.trib.id = v; });
+  on('tk-rp', v => { if (!v) { delete d.rep; return; } const n = party(v), id = firstRes(n, n === me); if (id) d.rep = { from: n.id, id, q: 3 }; else delete d.rep; });
+  on('tk-rr', v => { d.rep.id = v; });
+  on('tk-cede', v => { if (!v) delete d.cede; else { const [f, t] = v.split(':').map(Number); d.cede = { from: f, tid: t }; } });
+  on('tk-nap', v => { d.nap = +v || 0; });
+  if ($('tk-emb')) $('tk-emb').onchange = () => { d.emb = $('tk-emb').checked; };
+  m.querySelectorAll('[data-tk]').forEach(b => b.onclick = () => {
+    const k = b.dataset.tk;
+    if (k === 'prop') { if (neg.kind === 'peace') peaceRound(S.world, g, neg, { ...d }); else tradeRound(S.world, g, neg, { ...d, get: !neg.live && !neg.ai ? null : d.get });
+      if (neg.kind === 'trade' && neg.status === 'open' && neg.ai) { d.get = neg.ai.get; if (!d.qget || neg.round === 1 && !neg.live) d.qget = neg.ai.qget; }
+      afterRound(); return; }
+    if (k === 'acc') { neg.status = 'agreed'; neg.log.push({ by: 'you', text: 'You accept their terms.' }); if (!neg.round) neg.round = neg.byAI ? 0 : 1; return renderTalks(); }
+    if (k === 'arm') { peaceRound(S.world, g, neg, { armistice: true }); afterRound(); return; }
+    if (k === 'walk') { if (!neg.round && !neg.byAI) return closeTalks(null); neg.status = 'abandoned'; neg.log.push({ by: 'you', text: 'You walk away from the table.' }); return renderTalks(); }
+    if (k === 'fb') { neg.status = 'armistice'; neg.log.push({ by: 'them', text: `${capFirst(o.tribeName)} agree to an armistice.` }); T.fallback = false; return renderTalks(); }
+    if (k === 'nofb') { T.fallback = false; return closeTalks(neg); }
+    if (k === 'close') return closeTalks(neg);
+  });
+  function afterRound() { if (neg.status !== 'open' && armisticeFallback(g, neg)) { T.fallback = true; neg.log.push({ by: 'them', text: `Both sides are weary: ${o.tribeName} would accept an armistice instead.` }); } renderTalks(); }
+}
+function closeTalks(neg) { const T = S.talk; S.talk = null; const m = $('modal'); m.hidden = true; m.innerHTML = ''; T.onEnd(neg); }
+// the player's own Trade or Offer peace: talks first, then the concluded talks are the turn's action
+function startPlayerTalks() {
+  const c = S.choice, g = G(), me = playerNation(); if (!c || !c.target || !me) return;
+  const o = g.nations[c.target.id]; if (!o) return;
+  let neg, draft;
+  if (c.type === 'trade') {
+    neg = startTradeTalks(S.world, g, me, o);
+    draft = { give: c.give || Object.keys(me.resources).find(id => me.resources[id] > 0), qg: c.qg || 1, get: neg.live ? c.get : null, qget: c.qget || 1, dur: 0, sweet: null };
+    if (neg.live && !draft.get) { // "let them choose" with an embassy: start from what they would naturally offer
+      const pr = counterRoute(g, o, me, draft.give, draft.qg, true, {}); draft.get = pr ? pr.get : Object.keys(o.resources).find(id => o.resources[id] > 0); draft.qget = pr ? Math.max(1, pr.qget) : 1; }
+  } else {
+    neg = startPeaceTalks(S.world, g, me, o); if (!neg) return;
+    draft = { nap: CONFIG.talks.napTurns };
+  }
+  openTalks(neg, draft, n => { if (n) playTurn({ type: 'talks', target: c.target, neg: n }); else renderAll(); });
+}
+// an AI's offer to the player opens the same sheet with its opening terms
+function proposalTalks(p, next) {
+  const g = G(), me = playerNation(), a = g.nations[p.from];
+  let neg, draft;
+  if (p.type === 'peace') { neg = startPeaceTalks(S.world, g, me, a, true); if (!neg) return next(false); draft = { ...neg.ai };
+    if (p.forced) neg.log.push({ by: 'sys', text: `They are beaten and must accept the peace you grant.` }); }
+  else { neg = startTradeTalks(S.world, g, me, a, { give: p.get, qg: p.qget || 1, get: p.give, qget: p.qg || 1, dur: 0, sweet: null }); neg.live = true; draft = { ...neg.ai }; }
+  openTalks(neg, draft, n => {
+    if (!n || (n.status === 'abandoned' && n.round === 0)) { resolveProposal(S.world, g, p, false); return next(); }
+    resolveProposal(S.world, g, p, null, n); if (g.answer) toast(g.answer, 5000); next();
+  });
 }
 
 /* ---------------------------- turn playback ---------------------------- */
@@ -3650,7 +4125,7 @@ const ROUTE_DRAW_MS = 1000, ROUTE_CUT_MS = 1300;
 function visibleRoutes(g) {
   if (!g || g.player == null || rview === 'none') return [];
   const pl = g.player, seen = id => hasEmbassy(g, pl, id) && g.nations[id] && !g.nations[id].isolated;
-  return (g.routes || []).filter(r => r.a === pl || r.b === pl || (rview === 'all' && (seen(r.a) || seen(r.b))));
+  return (g.routes || []).filter(r => !r.tribute).filter(r => r.a === pl || r.b === pl || (rview === 'all' && (seen(r.a) || seen(r.b))));
 }
 // sampled path of a route in canvas pixels: [{x,y}], with cumulative lengths
 function routeGeom(g, r) {
@@ -3819,7 +4294,7 @@ function hideRoutePop() { const el = $('rpop'); el.hidden = true; el.innerHTML =
 // A plain-text game report (what the player can see, fog respected) and a full save string, for pasting
 // into a chat. The full save is the complete game state as JSON (the map regenerates from the seed),
 // gzip+base64 encoded when large: "PP-SAVE-GZ-B64:<base64>".
-const BUILD = 'phase12-2026-12-12';
+const BUILD = 'phase14-2026-12-12';
 const SAVE_MARK = '--- SAVE DATA ---', GZ_PREFIX = 'PP-SAVE-GZ-B64:';
 const pct = x => `${x >= 0 ? '+' : '−'}${Math.abs(x * 100).toFixed(1)}%`;
 // names the player's nation carried before, oldest unions last: "A + B (A was formerly C + D)"
@@ -3886,7 +4361,10 @@ function reportText(g) {
   if (!ws.length) line('The world is at peace.');
   for (const x of ws) { const A = g.nations[x.a], B = g.nations[x.b], seen = pl != null && (x.a === pl || x.b === pl || hasEmbassy(g, pl, x.a) || hasEmbassy(g, pl, x.b));
     const nm = n => n.id === pl ? 'You' : n.name;
-    line(`- ${nm(A)} (declared) vs ${nm(B)}: since turn ${x.start}, ${x.battles} battle${x.battles === 1 ? '' : 's'}, ${seen ? `score ${x.score > 0 ? '+' : ''}${x.score || 0} for ${nm(A)}` : 'score unknown'}`); }
+    line(`- ${nm(A)} (declared) vs ${nm(B)}: since turn ${x.start}, ${x.battles} battle${x.battles === 1 ? '' : 's'}, ${seen ? `score ${x.score > 0 ? '+' : ''}${x.score || 0} for ${nm(A)}` : 'score unknown'}${inArmistice(x) ? `, armistice until turn ${x.armistice.until}` : ''}`); }
+  { const T = treatyLines(g); if (T.length) { line('Treaties:'); for (const t of T) line('  - ' + t); } }
+  { const A0 = g.stats.armistice; if (A0) line(`Armistices so far: ${A0.made} made, ${A0.peace} became peace, ${A0.resumed} resumed into war`); }
+  if ((g.talkLog || []).length) { line(''); line('== RECENT TALKS =='); for (const k of g.talkLog) { const o = g.nations[k.o]; line(`Turn ${k.t} · ${k.kind} talks with ${o ? o.name : '?'} · ${k.status}`); for (const x of k.lines) line('  ' + x); } }
   if (pl != null) {
     line(''); line('== OTHER NATIONS (what you know) ==');
     const others = aliveNations(g).filter(n => n.id !== pl).map(n => ({ n, v: viewOf(n) })).sort((a, b) => (b.v.pop || -1) - (a.v.pop || -1));
@@ -4067,7 +4545,7 @@ function normalizeSave(s) {
     for (const w of s.wars) { w.score = w.score || 0; w.upA = w.upA || 0; w.upB = w.upB || 0; w.lossA = w.lossA || 0; w.lossB = w.lossB || 0; w.battles = w.battles || 0; if (w.last == null) w.last = w.start; }
     for (const id in s.embassies) if (!s.nations[id]) delete s.embassies[id];
     for (const n of Object.values(s.nations)) if (n.study && !TALENT_BY_ID[n.study.talent]) n.study = null;
-    s.routes = Array.isArray(s.routes) ? s.routes : []; s.rel = s.rel || {}; s.alarm = s.alarm || {}; s.pacts = Array.isArray(s.pacts) ? s.pacts : []; s.cool = s.cool || {};
+    s.routes = Array.isArray(s.routes) ? s.routes : []; s.rel = s.rel || {}; s.alarm = s.alarm || {}; s.pacts = Array.isArray(s.pacts) ? s.pacts : []; s.cool = s.cool || {}; s.naps = Array.isArray(s.naps) ? s.naps : [];
     for (const n of Object.values(s.nations)) { n.rep = n.rep || 0; if (!n.stock) { n.stock = {}; if (n.alive) for (const id in n.resources) n.stock[id] = prodOf(n, id) * CONFIG.econ.startTurns; } }
     return s;
   } catch (e) { return null; }
@@ -4079,6 +4557,7 @@ function setUrl(seed) {
 function startGame(seed, state) {
   seed = String(seed).trim().slice(0, 40) || String(Date.now() % 1e6);
   S.world = generateWorld(seed);
+  S_TERR_NAME = tid => S.world.territories[tid] ? S.world.territories[tid].name : 'a territory';
   S.game = state || newGame(S.world);
   if (!S.game.coast) { S.game.coast = S.world.territories.map(t => t.coastal ? 1 : 0); for (const n of Object.values(S.game.nations)) n.inland = inlandOf(S.game, n); }
   window.world = S.world;
@@ -4151,7 +4630,8 @@ const ro = new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(layout, 
 ro.observe(wrap);
 
 /* ---------------------------- boot + test hooks ---------------------------- */
-window.PowerAndPolitics = { generateWorld, RESOURCES, TALENTS, CONFIG, assignEconomy, newGame, endTurn, beginTurn, finishTurn, resolveConquest, resolveCounter, applyAction, validTargets, resolveProposal, needsOf, embassyCost, spyCost, viewOf, hasEmbassy, warBetween, activeWars, counterRoute, openRoute, cutRoute, routesOf, spareOf, repLabel, economyTurn, adviseTrades, tradeNeeds, sizeDeal, estimateDeal, answerRequest, acceptsRoute, fairQ, acceptsAlly, acceptsPeace, routeBlock, netGrowth, groupBalance };
+window.PowerAndPolitics = { generateWorld, RESOURCES, TALENTS, CONFIG, assignEconomy, newGame, endTurn, beginTurn, finishTurn, resolveConquest, resolveCounter, applyAction, validTargets, resolveProposal, needsOf, embassyCost, spyCost, viewOf, hasEmbassy, warBetween, activeWars, counterRoute, openRoute, cutRoute, routesOf, spareOf, repLabel, economyTurn, adviseTrades, tradeNeeds, sizeDeal, estimateDeal, answerRequest, acceptsRoute, fairQ, acceptsAlly, acceptsPeace, routeBlock, netGrowth, groupBalance,
+  startTradeTalks, tradeRound, concludeTrade, startPeaceTalks, peaceRound, concludePeace, cedeTerritory, applyPeace, resumeWar, startArmistice, napBetween, inArmistice, aiMakePeace, peaceValue, peaceTermsText, tradeTermsText, moodOf, armisticeFallback, warTired, tradeMax };
 window.__mapState = S;
 window.__startPlayback = startPlayback; // test hooks
 window.__share = { reportText: () => reportText(S.game), encodeSave: () => encodeSave(S.game), decodeSave, openShare };
