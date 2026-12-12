@@ -1,4 +1,4 @@
-# Power and Politics
+# Geopolitics
 
 A turn-based strategy game: 20 tribes on a freshly generated world map compete for resources, talents and population through trade, alliances, war and isolation.
 
