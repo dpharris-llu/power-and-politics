@@ -103,6 +103,13 @@ h3{font-size:13px;font-weight:600;color:var(--mute);margin:10px 0 6px}
 .trade{display:grid;gap:4px;margin-top:10px}.trade label{font-size:13px;color:var(--mute)}
 .none{color:var(--mute);font-size:14px}
 .hint{font-size:13px;color:var(--mute);margin:8px 0 0}
+.sugg{margin:6px 0 10px;display:grid;gap:8px}.sugg h4{margin:4px 0 0;font-size:14px}
+.deal{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:rgba(255,255,255,.04);display:grid;gap:4px}
+.deal p{margin:0;font-size:13px}.deal .why{font-size:14px;color:inherit}.deal .terms{font-weight:600}.deal small{color:var(--mute)}
+.deal button{min-height:40px;justify-self:start}.acc{font-size:12px;padding:1px 7px;border-radius:999px;margin-left:6px;border:1px solid var(--line)}
+.acc.likely{color:#8fd19e}.acc.maybe{color:#f3cf74}.acc.unlikely{color:#ff8a7a}
+.fair{font-size:13px;margin:6px 0 0}.fair b.ok{color:#8fd19e}.fair b.gen{color:#f3cf74}.fair b.greedy{color:#ff8a7a}
+.advisor{display:block;width:100%;text-align:left;margin:6px 0;padding:8px 10px;min-height:44px;border-radius:10px;border:1px solid #f3cf74;background:rgba(243,207,116,.08);font-size:14px}
 .rows{display:grid;gap:1px}
 .row{display:grid;grid-template-columns:20px minmax(0,1fr) 60px 48px;align-items:center;gap:6px;padding:4px 6px;border-radius:6px;cursor:pointer;font-size:14px}
 .row:hover{background:rgba(255,255,255,.07)}
@@ -452,7 +459,7 @@ function tryWorld(rng, W, H, force) {
     if (n === 1) { for (const c of cells) terr[c] = nextId; lmTerr.push([nextId++]); continue; }
     const pool = cells.filter(c => landDist[c] >= 2.5);
     const src = pool.length > n * 4 ? pool : cells;
-    let bestOwn = null, bestMin = -1;
+    let bestOwn = null, bestMin = -1, bestEnc = 0;
     for (let att = 0; att < 40; att++) {
       const seeds = [];
       seeds.push(src[Math.floor(rng() * src.length)]);
@@ -490,13 +497,26 @@ function tryWorld(rng, W, H, force) {
       fixContiguity(cells, n);
       const sz = new Array(n).fill(0);
       for (const c of cells) sz[terr[c]]++;
-      const mn = Math.min(...sz);
-      if (mn > bestMin) { bestMin = mn; bestOwn = cells.map(c => terr[c]); }
-      if (mn >= MIN_T) break;
+      const mn = Math.min(...sz), enc = enclaves(cells, n), sc = (enc ? 0 : 1e6) + mn; // no enclaves first, then the smallest region
+      if (sc > bestMin) { bestMin = sc; bestEnc = enc; bestOwn = cells.map(c => terr[c]); }
+      if (mn >= MIN_T && !enc) break;
     }
+    if (bestEnc && !force) return null; // a territory wrapped inside a single neighbour: try another world
     cells.forEach((c, k) => terr[c] = bestOwn[k] + nextId);
     for (let k = 0; k < n; k++) ids.push(nextId + k);
     nextId += n; lmTerr.push(ids);
+  }
+  // regions (local ids in terr) that are neither coastal nor bordered by at least two others: enclaves
+  function enclaves(cells, n) {
+    const coast = new Array(n).fill(false), nbs = Array.from({ length: n }, () => new Set());
+    for (const c of cells) {
+      const x = c % W, y = (c / W) | 0, o = terr[c];
+      for (const m of [x > 0 ? c - 1 : -1, x < W - 1 ? c + 1 : -1, y > 0 ? c - W : -1, y < H - 1 ? c + W : -1]) {
+        if (m < 0 || !land[m]) coast[o] = true; else if (terr[m] >= 0 && terr[m] !== o && lm[m] === lm[c]) nbs[o].add(terr[m]);
+      }
+    }
+    let k = 0; for (let o = 0; o < n; o++) if (!coast[o] && nbs[o].size < 2) k++;
+    return k;
   }
   // make every region (local ids in terr) 4-connected: keep largest piece, re-grow the rest from neighbours
   function fixContiguity(cells, n) {
@@ -646,7 +666,7 @@ function assignEconomy(facts, rng) {
     }
   };
   // how many deposits: larger territories tend to get more
-  const count = facts.map(f => Math.max(2, Math.min(5, 2 + Math.floor((1 - (f.sizeRank - 1) / (T - 1)) * 3 + rng() * 1.3))));
+  const count = facts.map(f => Math.max(2, Math.min(5, 2 + Math.floor((1 - (f.sizeRank - 1) / (T - 1)) * 3 + rng() * 1.3))) + (f.coastal ? 0 : 1)); // inland: one more deposit roll
   // scarcity targets
   const nStaple = Math.round(T * (0.6 + rng() * 0.15)), nDelic = Math.round(T * (0.4 + rng() * 0.2));
   const chooseSet = (n, wfn) => { const pool = facts.slice(), out = new Set();
@@ -661,7 +681,7 @@ function assignEconomy(facts, rng) {
     if (hasStaple.has(f.id)) add(k, pick(byCat('staple'), r => affinity(r, f)));
     if (hasDelic.has(f.id)) add(k, pick(byCat('delicacy'), r => affinity(r, f)));
     while (res[k].size < count[k]) {
-      const r = pick(otherPool.filter(r => !res[k].has(r.id)), r => affinity(r, f) * rarity(r));
+      const r = pick(otherPool.filter(r => !res[k].has(r.id)), r => affinity(r, f) * rarity(r) * (!f.coastal && CONFIG.landlocked.highland.includes(r.id) ? CONFIG.landlocked.highlandBoost : 1));
       if (!r) break; add(k, r);
     }
   });
@@ -676,7 +696,7 @@ function assignEconomy(facts, rng) {
     const h = pick(hosts, f => affinity(r, f) + 0.05);
     if (!h) continue;
     const k = h.id;
-    if (res[k].size >= 5) {
+    if (res[k].size >= (facts[k].coastal ? 5 : 6)) {
       // drop a strategic/precious deposit that is common elsewhere
       const u = used();
       const drop = [...res[k].keys()].filter(id => { const c = RESOURCE_BY_ID[id].category; return (c === 'strategic' || c === 'precious') && u.get(id) > 1; })
@@ -954,7 +974,7 @@ function generateWorld(seedInput) {
    GAME ENGINE — game state is plain JSON, kept apart from the world.
    Functions take (world, state), mutate only state, and never touch the DOM.
    ====================================================================== */
-const SAVE_VERSION = 9; // bump when the rules change: older saves get a warning on Continue
+const SAVE_VERSION = 10; // bump when the rules change: older saves get a warning on Continue
 const CONFIG = {
   raidShare: 0.25,    // share of the defender's resource units taken by a raid (rounded up, at least 1)
   embassyCostShare: 0.01,       // embassy costs the builder 1% of its population...
@@ -968,14 +988,16 @@ const CONFIG = {
   spyGrudgeTurns: 10,
   spyRetaliationTurns: 1,       // after catching a spy, the victim may attack the spy's nation without declaring war for this many of its turns           // a nation that caught your spy holds a grudge this long
   warUpkeep: 0.01,      // every turn, each side loses this share of its people per active war (Medicine halves it)
-  warStaleTurns: 8,     // a war with no battle for this many turns ends in peace
+  warStaleTurns: 5,     // a war with no battle for this many turns ends in peace
   conquestWarScore: 60, // the attacker may take land only once its war score is at least this (ruins excepted)
   forcedPeaceScore: 60, // when the defender pushes the score to minus this, the attacker must accept peace
   war: {
-    declareFactor: { aggressive: 1, trader: 0.6, isolationist: 0.25 },
+    declareFactor: { aggressive: 1, trader: 0.3, isolationist: 0.2 },
+    leadScore: 25, leadAttackChance: 0.9, idlePushTurns: 2, idlePeaceTurns: 3, hurtShare: 0.06, // stalled wars: press on, or sue for peace
+    preyChance: 0.07, preyRatio: 1.3, preyAlarmMax: 15,                                       // aggressive nations hunt weaker neighbours for goods they lack
     greedChance: 0.35, revengeChance: { aggressive: 0.7, trader: 0.35, isolationist: 0.2 }, revengeTurns: 3, revengeRatio: 0.9,
     attackChance: 0.6, attackRatio: 0.8,
-    sueChance: 0.25, sueAfterTurns: 4, acceptPeace: { aggressive: 0.25, trader: 0.7, isolationist: 0.85 },
+    sueChance: 0.25, sueAfterTurns: 3, acceptPeace: { aggressive: 0.25, trader: 0.7, isolationist: 0.85 },
     // war score (−100..+100, from the declarer's view): each battle shifts it by scoreMin..scoreMin+scoreSpread
     scoreMin: 15, scoreSpread: 10, losingScore: 40, losingSueChance: 0.6, exhaustedShare: 0.2,
     dragOnTurns: 10, goalScore: 60, defenderGoalScore: 30, imposePeaceChance: { aggressive: 0.35, trader: 0.7, isolationist: 0.85 }
@@ -983,7 +1005,8 @@ const CONFIG = {
   conquestCost: 0.25, // share of its own population an attacker loses when it chooses to take the land
   conquest: { aiKeepRatio: 2, aggressiveKeepRatio: 1.5, minAreaFactor: 0.8, aggressiveAnyLandChance: 0.5 },
   pop: { smallest: 20000, largest: 400000, collapseBelow: 1000, capPerCell: 420, capFloorMult: 3 },
-  growth: { starve: -0.08, staple: 0.012, delicacy: 0.01, art: 0.02, medicineLossFactor: 0.5, medicineBonus: 0.005,
+  growth: { starve: -0.05, staple: 0.016, delicacy: 0.01, art: 0.012, medicineLossFactor: 0.5, medicineBonus: 0.005,
+    knee: 0.02, kneeSlope: 0.4, // above the knee, extra growth counts only in part
     maxGrowth: 0.03,      // net growth per turn never exceeds this
     storeComfortShare: 0.5 // comforts eaten from stores (not steady supply) give this share of their growth bonus
   },
@@ -991,7 +1014,9 @@ const CONFIG = {
   alarm: { conquest: 35, betrayal: 15, decay: 2, levels: [10, 30, 60], pactAt: 30, coalitionAt: 60, coalitionChance: 0.25, coalitionStrength: 0.8,
     refuseRouteAt: 80, allyFactor: 60, pactJoinChance: 0.5 },
   cooldown: { ally: 8, route: 5 },
-  reach: { warAdjacentSeas: false, seaWar: true, aiSeaWarFactor: 0.2 }, // armies sail only across the seas their own coasts touch
+  reach: { warAdjacentSeas: false, seaWar: true, aiSeaWarFactor: 0.2 },
+  // a nation with no coast: caravans carry its trade and envoys two lands away; hills and distance defend it
+  landlocked: { defend: 1.2, highlandBoost: 1.8, highland: ['iron', 'gems', 'stone', 'coal', 'copper'] }, // armies sail only across the seas their own coasts touch
   // Learn: study a talent you lack. Turns: base, or fewer with teachers (route or embassy partners who have it).
   // Upkeep per turn of study: the first option you can pay ('@comfort' = any delicacy, '@patron' = silver, gold or gems).
   learn: { base: 10, oneTeacher: 6, twoTeachers: 4, aiChance: { aggressive: 0.1, trader: 0.1, isolationist: 0.12 }, aiReserveTurns: 3,
@@ -1006,18 +1031,22 @@ const CONFIG = {
     warfareAttack: 1.3, engineeringDefend: 1.3, randMin: 0.75, randMax: 1.25,
     winnerLoss: 0.03, loserLoss: 0.08
   },
-  trade: { diplomacyDiscount: 0.3 },
+  trade: { diplomacyDiscount: 0.3, band: 1.15, bandNeed: 1.3 }, // nobody gives more than band × the value it gets (bandNeed when it is short of what it gets)
+  // the trade advisor: suggested deals for the player
+  advisor: { show: 5, perPartner: 2, storeTurns: 8, buffer: 1.25, likely: 0.65, maybe: 0.3, maxQ: 30 },
   ally: { absorbRatio: 2, threatRatio: 2, weakAcceptChance: 0.35, diplomacyBonus: 0.3, isolationistFactor: 0.5, fillsNeedChance: 0.25, maxTerritories: 5 },
   ai: {
-    personalities: [['aggressive', 0.3], ['trader', 0.4], ['isolationist', 0.3]],
+    personalities: [['aggressive', 0.3], ['trader', 0.4], ['isolationist', 0.3]], // legacy weights; new games deal personalities evenly (see newGame)
+    maxRoutes: { isolationist: 2 },       // an AI isolationist keeps at most this many routes
+    threatRatio: 1.5, threatIsolateChance: 0.25, selfSufficientIsolateChance: 0.12, // isolationists close their borders when threatened or self-sufficient
     staplesAttackRatio: { aggressive: 0.95, trader: 1.3, isolationist: 1.5 },
     bullyRatio: 2.0, bullyChance: { aggressive: 0.4, trader: 0.08, isolationist: 0.04 },
     delicacyAttackRatio: 1.6, artAttackRatio: 3.5, artAttackChance: 0.25,
-    isolateChance: { aggressive: 0.02, trader: 0.03, isolationist: 0.2 },
-    leaveIsolationChance: { aggressive: 0.3, trader: 0.2, isolationist: 0.07 },
-    ruinClaimChance: 0.85, valueTradeChance: { aggressive: 0.1, trader: 0.7, isolationist: 0.15 },
+    isolateChance: { aggressive: 0.02, trader: 0.02, isolationist: 0.2 },
+    leaveIsolationChance: { aggressive: 0.3, trader: 0.3, isolationist: 0.06 },
+    ruinClaimChance: 0.85, valueTradeChance: { aggressive: 0.1, trader: 0.8, isolationist: 0.08 },
     allyForArtChance: 0.1, maxPlayerProposalsPerTurn: 1,
-    embassyChance: { aggressive: 0.02, trader: 0.08, isolationist: 0.01 }, embassyMaxCostShare: 0.05,
+    embassyChance: { aggressive: 0.03, trader: 0.15, isolationist: 0.005 }, embassyMaxCostShare: 0.05,
     spyOnPlayerChance: 0.012, retaliateChance: { aggressive: 0.95, trader: 0.6, isolationist: 0.2 }, grudgeRevengeChance: 0.45, counterNeedBonus: 1.5, playerPeaceAcceptIfLosing: 0.85
   },
   log: { show: 400 }, // the chronicle panel lists the latest entries; the full log stays in the game and in exports
@@ -1025,15 +1054,15 @@ const CONFIG = {
   // living economy: deposits produce into stockpiles; people eat staples and enjoy delicacies
   econ: {
     prod: { staple: 10, delicacy: 4, strategic: 2, precious: 1 }, // units per deposit qty per turn
-    stapleEvery: 10000, delicacyEvery: 40000,  // one unit per this many people per turn
-    startTurns: 5, startFoodTurns: 6, forage: 0.12, capTurns: 10, capMin: 20,   // starting stock and stockpile cap, in turns of production (+ route inflow)
+    stapleEvery: 10000, delicacyEvery: 50000,  // one unit per this many people per turn
+    startTurns: 3, startFoodTurns: 5, forage: 0.16, capTurns: 6, capMin: 20, capEatTurns: 6,   // starting stock; stockpile cap in turns of production (+ inflow), food and comforts in turns of eating
     battleUse: 2, milStockPerUnit: 5,          // strategic units each side spends per battle; stock units worth one old deposit unit of military bonus
     conquestUse: 3,                            // Timber and Stone spent on taking land
     softCapMult: 3,                            // a very loose carrying cap (old cap × this); food is the real limit
-    growthRoom: 0.15                           // full growth needs a food surplus of this share of consumption; none at zero surplus
+    growthRoom: 0.2                            // full growth needs a food surplus of this share of consumption; none at zero surplus
   },
   empire: { freeTerritories: 4, overextend: 0.002, aiMaxTerritories: 7 },
-  routes: { max: 5, prosperity: 0.005, bonusValue: { trader: 14, isolationist: 2, aggressive: 1 }, aiCancelAfterStrain: 2 },
+  routes: { max: 5, prosperity: 0.003, bonusValue: { trader: 14, isolationist: 2, aggressive: 1 }, aiCancelAfterStrain: 2 },
   rep: { declare: -20, declareProvoked: -10, spyCaught: -10, breakRoute: -5, peaceEvery: 10, peaceBonus: 5, routeTurn: 0.5,
     hostile: -40, gangUpChance: 0.3, hostileWarChance: 0.06, generous: 40, generousBonus: 0.2 }
 };
@@ -1107,11 +1136,15 @@ function newGame(world) {
     stats: { merges: 0, conquests: 0, collapses: 0, battles: 0, trades: 0, claims: 0 }
   };
   const areas = world.territories.map(t => t.areaCells), minA = Math.min(...areas), maxA = Math.max(...areas);
+  // personalities dealt evenly (about a third each), shuffled by the game seed
+  const T0 = world.territories.length, kinds = ['aggressive', 'trader', 'isolationist'], off = Math.floor(rnd(st) * 3), deck = [];
+  for (let k = 0; k < T0; k++) deck.push(kinds[(k + off) % 3]);
+  for (let k = T0 - 1; k > 0; k--) { const j = Math.floor(rnd(st) * (k + 1)); [deck[k], deck[j]] = [deck[j], deck[k]]; }
+  st.coast = world.territories.map(t => t.coastal ? 1 : 0);
   for (const t of world.territories) {
     const pop = Math.round(CONFIG.pop.smallest + (t.areaCells - minA) / Math.max(1, maxA - minA) * (CONFIG.pop.largest - CONFIG.pop.smallest));
     const resources = {}; for (const r of t.resources) resources[r.id] = r.qty;
-    let roll = rnd(st), personality = CONFIG.ai.personalities[0][0];
-    for (const [p, w] of CONFIG.ai.personalities) { if (roll < w) { personality = p; break; } roll -= w; }
+    const personality = deck[t.id];
     st.nations[t.id] = { id: t.id, name: t.name, tribeName: t.tribeName, color: t.color, territories: [t.id], pop, prevPop: pop,
       resources, talents: [t.talent], isolated: t.isolated, revealed: t.revealed, personality, formerly: '', alive: true, rep: 0, peaceTurns: 0 };
     const n = st.nations[t.id]; n.stock = {}; for (const id in resources) n.stock[id] = prodOf(n, id) * CONFIG.econ.startTurns;
@@ -1120,12 +1153,14 @@ function newGame(world) {
     if (groupStock(n, 'staple') < reserve) { const id = food[0] || 'grain'; n.stock[id] = stockOf(n, id) + reserve - groupStock(n, 'staple'); }
     st.owner[t.id] = t.id;
     st.cap[t.id] = Math.max(t.areaCells * CONFIG.pop.capPerCell, pop * CONFIG.pop.capFloorMult);
-    n.forage = forageOf(st, n);
+    n.forage = forageOf(st, n); n.inland = inlandOf(st, n);
   }
   logEvent(st, 'The age begins. Twenty tribes look across their borders.', 'info');
   return st;
 }
 
+// landlocked: none of the nation's lands touch the sea (st.coast is the per-territory table; older saves fill it on load)
+const inlandOf = (st, n) => !!st.coast && !n.territories.some(t => st.coast[t]);
 // ---- adjacency ------------------------------------------------------------
 const linkCache = new WeakMap();
 function linkTable(world) {
@@ -1162,7 +1197,7 @@ function seaGraph(world) {
   for (const l of world.seaLinks) for (const a of terrSeas[l.a]) for (const b of terrSeas[l.b]) if (a !== b) { adj[a].add(b); adj[b].add(a); }
   const g = { terrSeas, seaTerr, adj }; seaGraphCache.set(world, g); return g;
 }
-const REACH_RANK = { land: 5, strait: 4, sea: 3, emb: 2, dip: 1 };
+const REACH_RANK = { land: 5, strait: 4, sea: 3, emb: 2, car: 1.5, dip: 1 };
 function reachOf(world, st, nid, purpose) {
   const n = st.nations[nid], tab = linkTable(world), out = new Map(), T = tab.length;
   const add = (b, link, how, viaRuinOk) => {
@@ -1186,6 +1221,10 @@ function reachOf(world, st, nid, purpose) {
     const near = tid => { const r = []; for (let b = 0; b < T; b++) if (tab[tid][b] === 'land' || tab[tid][b] === 'strait') r.push(b); return r; };
     for (const h in (st.embassies[nid] || {})) { const H = st.nations[h]; if (!H || !H.alive || H.isolated) continue;
       for (const t of H.territories) { add(t, 'emb', `via your embassy in ${H.name}`); for (const b of near(t)) add(b, 'emb', `via your embassy in ${H.name}`); } }
+    if (inlandOf(st, n)) { // caravans: two lands away over land
+      const overLand = tid => { const r = []; for (let b = 0; b < T; b++) if (tab[tid][b] === 'land') r.push(b); return r; };
+      for (const x of [...out.values()].filter(x => x.kind === 'nation' && x.link === 'land')) for (const t of st.nations[x.id].territories) for (const b of overLand(t)) add(b, 'car', 'by caravan');
+    }
     if (hasTalent(n, 'diplomacy')) for (const x of [...out.values()].filter(x => x.kind === 'nation' && REACH_RANK[x.link] >= 3)) for (const t of st.nations[x.id].territories) for (const b of near(t)) add(b, 'dip', 'by diplomacy');
   }
   return [...out.values()];
@@ -1258,6 +1297,7 @@ function studyTurn(world, st) {
 function aiPickStudy(world, st, n) {
   const ok = tal => canStudy(world, st, n, tal) && studyPayment(n, tal, CONFIG.learn.aiReserveTurns);
   const pick = list => { const c = list.filter(ok); return c.length ? c[Math.floor(rnd(st) * c.length)] : null; };
+  if (n.personality === 'aggressive' && rnd(st) < 0.6) { const a = pick(['warfare', 'smithing']); if (a) return a; }
   if (!needsOf(n).thrive) { const a = pick(TALENTS.filter(t => t.art).map(t => t.id)); if (a) return a; }
   const tab = linkTable(world), landLocked = !n.territories.some(a => tab[a].some((l, b) => (l === 'land' || l === 'strait') && st.owner[b] !== n.id && st.owner[b] >= 0));
   if (landLocked && ok('shipbuilding')) return 'shipbuilding';
@@ -1278,6 +1318,7 @@ function baseStrength(n, role) {
   let s = n.pop * (1 + militaryBonus(n));
   if (role === 'attack' && hasTalent(n, 'warfare')) s *= B.warfareAttack;
   if (role === 'defend' && hasTalent(n, 'engineering')) s *= B.engineeringDefend;
+  if (role === 'defend' && n.inland) s *= CONFIG.landlocked.defend; // hills and distance: natural defence
   return s;
 }
 const strengthRatio = (a, d) => baseStrength(a, 'attack') / Math.max(1, baseStrength(d, 'defend'));
@@ -1351,6 +1392,14 @@ function warUpkeep(st) {
     const A = st.nations[w.a], B = st.nations[w.b];
     if (!A.alive || !B.alive) { endWar(st, w, 'gone'); continue; }
     if (st.turn - w.last >= CONFIG.warStaleTurns) { endWar(st, w, 'stale'); continue; }
+    // a war idle this long: the weaker or losing side sues for peace (once per lull)
+    if (st.turn - w.last >= C.idlePeaceTurns && !(w.offer >= w.last)) {
+      const [lo, hi] = scoreFor(w, A.id) < 0 || (scoreFor(w, A.id) === 0 && strengthRatio(A, B) < 1) ? [A, B] : [B, A];
+      if (lo.id !== st.player) { w.offer = st.turn;
+        if (hi.id === st.player) { if (!st.pending.some(p => p.type === 'peace' && p.from === lo.id)) st.pending.push({ type: 'peace', from: lo.id }); }
+        else if (acceptsPeace(st, w, hi)) { endWar(st, w, 'peace'); continue; }
+      } else if (hi.id !== st.player) { w.offer = st.turn; if (rnd(st) < 0.6) { st.pending.push({ type: 'peace', from: hi.id }); } }
+    }
     // the defender has the upper hand: the attacker must accept peace whenever the defender offers it
     if (scoreFor(w, A.id) <= -CONFIG.forcedPeaceScore) {
       if (B.id === st.player) { if (!st.pending.some(p => p.type === 'peace' && p.from === A.id)) st.pending.push({ type: 'peace', from: A.id, forced: true }); continue; }
@@ -1358,10 +1407,12 @@ function warUpkeep(st) {
     }
     if (st.turn - w.start < C.sueAfterTurns) continue;
     for (const [me, other] of [[A, B], [B, A]]) {
-      const losing = scoreFor(w, me.id) <= -C.losingScore, tired = exhausted(w, me);
+      const hurt = (w.a === me.id ? w.upA : w.upB) > C.hurtShare * me.pop; // upkeep is biting
+      const losing = scoreFor(w, me.id) <= -C.losingScore || (hurt && scoreFor(w, me.id) < 0), tired = exhausted(w, me);
       if (!losing && !tired) continue;
       if (me.id === st.player) break; // the player sues with the Offer peace action
       if (rnd(st) >= (losing ? C.losingSueChance : C.sueChance)) break;
+      w.offer = st.turn;
       if (other.id === st.player) { if (!st.pending.some(p => p.type === 'peace' && p.from === me.id)) st.pending.push({ type: 'peace', from: me.id }); }
       else if (acceptsPeace(st, w, other)) endWar(st, w, 'peace');
       break;
@@ -1754,43 +1805,197 @@ function askFactor(st, n, from) {
 function routeOk(world, st, a, b) {
   const A = st.nations[a], B = st.nations[b];
   if (!A || !B || !A.alive || !B.alive || a === b || A.isolated || B.isolated || warBetween(st, a, b) || routeBetween(st, a, b)) return false;
-  if (routesOf(st, a).length >= CONFIG.routes.max || routesOf(st, b).length >= CONFIG.routes.max) return false;
+  if (routesOf(st, a).length >= maxRoutesOf(st, A) || routesOf(st, b).length >= maxRoutesOf(st, B)) return false;
   return reaches(world, st, a, b, 'contact') || reaches(world, st, b, a, 'contact');
 }
 // a route is worth something in itself (prosperity), most of all to traders, while there is room for one more
-const routeBonus = (st, n) => routesOf(st, n.id).length < CONFIG.routes.max ? CONFIG.routes.bonusValue[n.personality] || 0 : 0;
+const maxRoutesOf = (st, n) => n.id === st.player ? CONFIG.routes.max : Math.min(CONFIG.routes.max, CONFIG.ai.maxRoutes[n.personality] || CONFIG.routes.max);
+const routeBonus = (st, n) => routesOf(st, n.id).length < maxRoutesOf(st, n) ? CONFIG.routes.bonusValue[n.personality] || 0 : 0;
 // would n accept receiving qRecv of recv per turn for qGive of give per turn, offered by `from`?
-function acceptsRoute(st, n, from, recv, qRecv, give, qGive) {
+// probe: the same judgement without side effects (no dice for alarm; the advisor uses it)
+function acceptsRoute(st, n, from, recv, qRecv, give, qGive, probe) {
   if (n.isolated || grudgeAgainst(st, n.id, from.id) || spareOf(st, n, give) < qGive) return false;
-  if (rnd(st) < alarmOf(st, n.id, from.id) / CONFIG.alarm.refuseRouteAt) return false; // wary of a conqueror
-  return wantOf(st, n, recv, qRecv) + routeBonus(st, n) >= qGive * RESOURCE_BY_ID[give].value * askFactor(st, n, from);
+  if (qGive > fairQ(st, n, give, recv, qRecv)) return false; // far more than it gets back
+  if (wantOf(st, n, recv, qRecv) + routeBonus(st, n) < qGive * RESOURCE_BY_ID[give].value * askFactor(st, n, from)) return false;
+  return probe || !(rnd(st) < alarmOf(st, n.id, from.id) / CONFIG.alarm.refuseRouteAt); // wary of a conqueror
 }
+// value balance: n gives at most band × the value it receives, a little more when it is short of what it gets
+function valueBand(st, n, recv) { const c = catOf(recv); return (c === 'staple' || c === 'delicacy') && groupBalance(st, n, c) < 0 ? CONFIG.trade.bandNeed : CONFIG.trade.band; }
+const fairQ = (st, n, give, recv, qRecv) => Math.floor(valueBand(st, n, recv) * qRecv * RESOURCE_BY_ID[recv].value / RESOURCE_BY_ID[give].value + 1e-9);
 // the AI's answer to the player's offer of q units of `give` per turn: what it would send back, or null
-function counterRoute(st, o, me, give, q) {
+function counterRoute(st, o, me, give, q, probe) {
   if (o.isolated || grudgeAgainst(st, o.id, me.id) || warBetween(st, o.id, me.id)) return null;
-  if (rnd(st) < alarmOf(st, o.id, me.id) / CONFIG.alarm.refuseRouteAt) return null; // wary of a conqueror
+  if (!probe && rnd(st) < alarmOf(st, o.id, me.id) / CONFIG.alarm.refuseRouteAt) return null; // wary of a conqueror
   const worth = wantOf(st, o, give, q) / askFactor(st, o, me) * (opinion(st, o.id, me.id) > CONFIG.rep.generous ? 1 + CONFIG.rep.generousBonus : 1);
   let best = null, bs = -Infinity;
   for (const id of Object.keys(o.resources)) {
     if (id === give) continue;
     const sp = spareOf(st, o, id); if (sp < 1) continue;
-    const v = RESOURCE_BY_ID[id].value, qn = Math.min(sp, Math.floor(worth / v)); if (qn < 1) continue;
-    const sc = qn * v / worth + (catOf(id) === 'precious' ? -0.2 : 0) + rnd(st) * 0.1; // close to the asked value, keep treasure
+    const v = RESOURCE_BY_ID[id].value, qn = Math.min(sp, Math.floor(worth / v), fairQ(st, o, id, give, q)); if (qn < 1) continue;
+    const sc = qn * v / worth + (catOf(id) === 'precious' ? -0.2 : 0) + (probe ? 0.05 : rnd(st) * 0.1); // close to the asked value, keep treasure
     if (sc > bs) { bs = sc; best = { get: id, qget: qn }; }
   }
   return best;
 }
 // an embassy lets a nation ask for specific goods: how many of the qget units of `get` per turn would o send
 // for q units of `give`? {q, why: 'spare' | 'value' | 'alarm' | 'none'}
-function answerRequest(st, o, me, give, qg, get, qget) {
+function answerRequest(st, o, me, give, qg, get, qget, probe) {
   if (o.isolated || grudgeAgainst(st, o.id, me.id) || warBetween(st, o.id, me.id) || qtyOf(o, get) < 1) return { q: 0, why: 'none' };
-  if (rnd(st) < alarmOf(st, o.id, me.id) / CONFIG.alarm.refuseRouteAt) return { q: 0, why: 'alarm' };
+  if (!probe && rnd(st) < alarmOf(st, o.id, me.id) / CONFIG.alarm.refuseRouteAt) return { q: 0, why: 'alarm' };
   const spare = spareOf(st, o, get);
   const worth = (wantOf(st, o, give, qg) + routeBonus(st, o)) / askFactor(st, o, me) * (opinion(st, o.id, me.id) > CONFIG.rep.generous ? 1 + CONFIG.rep.generousBonus : 1);
-  const byValue = Math.floor(worth / RESOURCE_BY_ID[get].value + 1e-9), q = Math.max(0, Math.min(qget, spare, byValue));
+  const byValue = Math.min(Math.floor(worth / RESOURCE_BY_ID[get].value + 1e-9), fairQ(st, o, get, give, qg)), q = Math.max(0, Math.min(qget, spare, byValue));
   return { q, why: q >= qget ? 'ok' : spare <= byValue ? 'spare' : 'value' };
 }
 const resQty = (q, id) => `${q} ${RESOURCE_BY_ID[id].name}`;
+// ---- trade advisor ---------------------------------------------------------------------
+// suggested deals for the player: what it needs, what it can spare, what reachable partners can give, sized and
+// value-balanced, with the partner's answer estimated by the same judgement the AI uses (probe: no dice, no side effects).
+// Only what the player can see is used: live goods through an embassy, otherwise remembered facts, otherwise a blind offer.
+const accLabel = p => p >= CONFIG.advisor.likely ? 'likely' : p >= CONFIG.advisor.maybe ? 'maybe' : 'unlikely';
+const rName = id => RESOURCE_BY_ID[id].name, rVal = id => RESOURCE_BY_ID[id].value;
+const nQ = x => { const r = Math.round(x); return Math.abs(x - r) < 0.05 ? String(r) : x.toFixed(1); };
+const catIds = c => RESOURCES.filter(r => r.category === c).map(r => r.id);
+const PATRON = ['silver', 'gold', 'gems'];
+// what the player is short of, most urgent first: {key, urg, ids, amt (units per turn), short, why}
+function tradeNeeds(world, st, me) {
+  const A = CONFIG.advisor, out = [], cap = x => Math.max(1, Math.min(A.maxQ, Math.ceil(x * A.buffer - 1e-9)));
+  const fNeed = needOf(me, 'staple'), fb = groupBalance(st, me, 'staple'), fed = coverOf(me, 'staple');
+  if (fed < 0.999 || fb < -1e-9) out.push({ key: 'food', urg: 5, ids: catIds('staple'), amt: cap(Math.max(-fb, 0.1 * fNeed)), short: fed < 0.999 ? 'Hunger' : 'Food running short',
+    why: fed < 0.999 ? `Your people are starving (${Math.round(fed * 100)}% fed)` : `Your food runs short (${nQ(fb)} a turn)` });
+  const db = groupBalance(st, me, 'delicacy');
+  if (db < -1e-9) { const none = coverOf(me, 'delicacy') < 0.01 && groupStock(me, 'delicacy') < 0.5;
+    out.push({ key: 'comfort', urg: 4, ids: catIds('delicacy'), amt: cap(-db), short: none ? 'No comforts' : 'Few comforts',
+      why: none ? 'Your people have no comforts' : `Your comforts run short (${Math.round(coverOf(me, 'delicacy') * 100)}% covered)` }); }
+  if (warsOf(st, me.id).length) {
+    const mil = CONFIG.battle.militaryResources, milStock = mil.reduce((s, id) => s + stockOf(me, id), 0);
+    if (milStock < 4 * CONFIG.econ.battleUse) out.push({ key: 'war', urg: 3.2, ids: mil.slice(), amt: CONFIG.econ.battleUse, short: 'At war',
+      why: 'You are at war and short of Iron, Copper and Horses for your army' });
+  }
+  if (me.study) {
+    const tal = me.study.talent, T0 = TALENT_BY_ID[tal], stalled = !studyPayment(me, tal, 1);
+    if (!studyPayment(me, tal, 3)) { // fewer than three turns of upkeep in store: the cheapest-to-fill option
+      let best = null;
+      for (const opt of CONFIG.learn.upkeep[tal] || []) {
+        const lack = opt.map(([id, q]) => ({ ids: id === '@comfort' ? catIds('delicacy') : id === '@patron' ? PATRON : [id], q }))
+          .filter(x => x.ids.reduce((s, i) => s + stockOf(me, i), 0) < 3 * x.q && x.ids.reduce((s, i) => s + prodOf(me, i), 0) < x.q);
+        if (!best || lack.length < best.length) best = lack;
+      }
+      for (const x of best || []) out.push({ key: 'study', urg: stalled ? 3 : 2.5, ids: x.ids, amt: Math.min(A.maxQ, x.q * 2), short: stalled ? 'Study stalled' : 'Study upkeep',
+        why: `Your study of ${T0.name} needs ${x.q} ${x.ids.length > 3 ? 'comfort' : x.ids.map(rName).join(' or ')} a turn` });
+    }
+  }
+  if (!needsOf(me).thrive && !me.study && PATRON.reduce((s, i) => s + stockOf(me, i) + prodOf(me, i), 0) < 3)
+    out.push({ key: 'thrive', urg: 1.5, ids: PATRON, amt: 1, short: 'Cannot Thrive', why: 'To study an art and Thrive, your patrons need Silver, Gold or Gems' });
+  if (fb >= 0 && fed >= 0.999 && foodRoom(st, me) < 1)
+    out.push({ key: 'growth', urg: 1, ids: catIds('staple'), amt: cap((CONFIG.econ.growthRoom + 0.03) * fNeed - fb), short: 'Slow growth', why: 'More food would let your people grow faster' });
+  if (routesOf(st, me.id).length < CONFIG.routes.max)
+    out.push({ key: 'route', urg: 0.5, ids: RESOURCES.map(r => r.id), amt: null, short: 'New route', why: `Another route adds +${(CONFIG.routes.prosperity * 100).toFixed(1)}% growth` });
+  return out;
+}
+// what the player can send of `give` per turn: sustainable (production less routes, needs, study) and, beyond that, a little of its stores
+function giveRoom(st, me, give) {
+  let sus = spareOf(st, me, give);
+  if (me.study) for (const opt of (CONFIG.learn.upkeep[me.study.talent] || []).slice(0, 1)) for (const [id, q] of opt) if (id === give) sus = Math.max(0, sus - q);
+  const c = catOf(give), reserve = c === 'staple' || c === 'delicacy' ? 3 * needOf(me, c) : 0;
+  const extra = Math.floor(Math.max(0, stockOf(me, give) - reserve - 3 * sus) / CONFIG.advisor.storeTurns);
+  const f = flowsOf(st, me.id); let net = prodOf(me, give) + (f.inn[give] || 0) - (f.out[give] || 0);
+  if (c === 'staple' || c === 'delicacy') net = Math.min(net, groupBalance(st, me, c)); // what is left after your people eat
+  return { sus, max: Math.min(CONFIG.advisor.maxQ, sus + extra), stock: stockOf(me, give), net };
+}
+// candidate deals, best first; onlyId restricts to one partner
+function adviseTrades(world, st, pid, onlyId) {
+  const me = st.nations[pid], A = CONFIG.advisor; if (!me || !me.alive || me.isolated) return [];
+  const needs = tradeNeeds(world, st, me), gives = Object.keys(me.resources).filter(id => me.resources[id] > 0);
+  const room = Object.fromEntries(gives.map(id => [id, giveRoom(st, me, id)]));
+  const out = [];
+  for (const t of validTargets(world, st, pid, 'trade')) {
+    if (onlyId != null && t.id !== onlyId) continue;
+    const o = st.nations[t.id], live = hasEmbassy(st, pid, o.id) && !o.isolated;
+    const fear = Math.max(0, 1 - alarmOf(st, o.id, pid) / CONFIG.alarm.refuseRouteAt);
+    const k = st.knowledge[o.id], known = id => !!(k && k.res[id] && k.res[id].q > 0);
+    const okGive = (N, g) => room[g].max >= 1 && !N.ids.includes(g) && !(N.key === 'food' && catOf(g) === 'staple') && !(N.key === 'comfort' && catOf(g) === 'delicacy');
+    const notes = (g, getId) => { const r = room[g], ns = [];
+      if (r.stock >= 15 && r.net > 0) ns.push(`${rName(g)} is piling up (${nQ(r.stock)} stored, +${nQ(r.net)}/turn)`);
+      if (live && qtyOf(o, g) < 1 && (catOf(g) === 'staple' || catOf(g) === 'delicacy' ? groupBalance(st, o, catOf(g)) < 0 : stockOf(o, g) < 5)) ns.push(`${o.name} lacks ${rName(g)}`);
+      return ns; };
+    const cool = g => cooling(st, 'r', pid, o.id, g) ? 0.4 : 1;
+    const giveRank = g => (room[g].stock + 8 * room[g].sus) / rVal(g); // plentiful, low-value goods first
+    for (const N of needs) {
+      let best = null;
+      if (live) {
+        for (const get of Object.keys(o.resources)) {
+          if (!N.ids.includes(get) || qtyOf(o, get) < 1) continue;
+          const spo = spareOf(st, o, get); if (spo < 1) continue;
+          for (const g of gives) {
+            if (g === get || !okGive(N, g)) continue;
+            const R = room[g];
+            let qget = Math.min(spo, A.maxQ, N.amt != null ? N.amt : Math.max(1, Math.floor(Math.min(spo, R.max * rVal(g) / rVal(get)) / 2)));
+            let qg = Math.ceil(qget * rVal(get) / rVal(g) - 1e-9);
+            if (qg > R.max) { qget = Math.floor(R.max * rVal(g) / rVal(get) + 1e-9); if (qget < 1) continue; qg = Math.ceil(qget * rVal(get) / rVal(g) - 1e-9); }
+            qg = Math.max(1, qg);
+            let ans = answerRequest(st, o, me, g, qg, get, qget, true);
+            const top = Math.min(R.max, Math.ceil(qget * rVal(get) * CONFIG.trade.bandNeed / rVal(g))); // the player pays at most 30% over
+            while (ans.q < qget && qg < top) { qg++; ans = answerRequest(st, o, me, g, qg, get, qget, true); }
+            const p = (ans.q >= qget ? 1 : ans.q >= 1 ? 0.45 : 0.08) * fear * cool(g);
+            const fill = N.amt != null ? Math.min(1, qget / N.amt) : 1;
+            const sc = p * (0.6 + 0.4 * fill) + giveRank(g) / 1000;
+            if (!best || sc > best.sc) best = { sc, p, give: g, qg, get, qget, counterQ: ans.q < qget ? ans.q : null,
+              line: N.key === 'route' ? `${o.name} has ${rName(get)} to spare` : `${N.why} — ${o.name} has ${rName(get)} to spare` };
+          }
+        }
+      } else {
+        // blind: the partner chooses what to send; speak only of goods the player has seen
+        const seen = N.ids.filter(known), vals = (seen.length ? seen : N.ids).map(rVal), avg = vals.reduce((s, v) => s + v, 0) / vals.length;
+        for (const g of gives.filter(g => okGive(N, g)).sort((a, b) => giveRank(b) - giveRank(a)).slice(0, 2)) {
+          const R = room[g], qg = Math.max(1, Math.min(R.max, N.amt != null ? Math.ceil(N.amt * avg / rVal(g) - 1e-9) : Math.max(1, Math.ceil(R.sus / 2))));
+          const c = counterRoute(st, o, me, g, qg, true), p = (c ? 0.85 : 0.1) * fear * cool(g);
+          const sc = p * (seen.length ? 0.75 : 0.55) + giveRank(g) / 1000;
+          const sw = seen.length ? `${o.name} was seen with ${seen.map(rName).join(', ')} (turn ${Math.max(...seen.map(i => k.res[i].t))}): offer your ${rName(g)} and see what they send`
+            : `unknown goods: offer your surplus ${rName(g)} and see what they send`;
+          if (!best || sc > best.sc) best = { sc, p, give: g, qg, get: null, qget: null, line: N.key === 'route' ? capFirst(sw) : `${N.why} — ${sw}` };
+        }
+      }
+      if (!best) continue;
+      const R = room[best.give];
+      out.push({ target: t, o: o.id, name: o.name, live, need: N.key, urg: N.urg, short: N.short, ...best, label: accLabel(best.p),
+        drawsDown: best.qg > R.sus, notes: notes(best.give, best.get), giveVal: best.qg * rVal(best.give), getVal: best.get ? best.qget * rVal(best.get) : null });
+    }
+  }
+  out.sort((a, b) => b.urg - a.urg || b.sc - a.sc);
+  // keep it short and varied: at most perPartner per partner, one per (partner, need), drop 'route' fillers once real needs show
+  const per = {}, shown = [], seenKey = new Set();
+  for (const d of out) {
+    const key = d.o + ':' + d.need; if (seenKey.has(key) || (per[d.o] || 0) >= A.perPartner) continue;
+    if (d.need === 'route' && shown.some(x => x.o === d.o)) continue;
+    seenKey.add(key); per[d.o] = (per[d.o] || 0) + 1; shown.push(d);
+    if (shown.length >= A.show) break;
+  }
+  return shown;
+}
+// the chance the partner takes a given offer, by the AI's own judgement without dice (and, blind, without naming what comes back)
+function estimateDeal(world, st, pid, oid, give, qg, get, qget) {
+  const me = st.nations[pid], o = st.nations[oid]; if (!me || !o || !routeOk(world, st, pid, oid)) return { p: 0, label: 'unlikely' };
+  const fear = Math.max(0, 1 - alarmOf(st, oid, pid) / CONFIG.alarm.refuseRouteAt), cool = cooling(st, 'r', pid, oid, give) ? 0.4 : 1;
+  let p;
+  if (get && hasEmbassy(st, pid, oid) && !o.isolated) { const a = answerRequest(st, o, me, give, qg, get, qget, true); p = a.q >= qget ? 1 : a.q >= 1 ? 0.45 : 0.08; }
+  else p = counterRoute(st, o, me, give, qg, true) ? 0.85 : 0.1;
+  p *= fear * cool; return { p, label: accLabel(p) };
+}
+// suggested size for a manual offer: what the advisor would send of `give` to o (and ask of `get`, with an embassy)
+function sizeDeal(world, st, pid, oid, give, get) {
+  const me = st.nations[pid], o = st.nations[oid]; if (!me || !o || !me.resources[give]) return null;
+  const R = giveRoom(st, me, give), live = hasEmbassy(st, pid, oid) && !o.isolated;
+  if (get && live && qtyOf(o, get) >= 1) {
+    const N = tradeNeeds(world, st, me).find(n => n.ids.includes(get) && n.amt != null);
+    let qget = Math.max(1, Math.min(spareOf(st, o, get) || 1, N ? N.amt : Math.max(1, Math.floor(R.max * rVal(give) / rVal(get) / 2))));
+    let qg = Math.ceil(qget * rVal(get) / rVal(give) - 1e-9);
+    if (qg > Math.max(1, R.max)) { qg = Math.max(1, R.max); qget = Math.max(1, Math.floor(qg * rVal(give) / rVal(get) + 1e-9)); }
+    return { qg: Math.max(1, qg), qget };
+  }
+  const d = adviseTrades(world, st, pid, oid).find(x => x.give === give);
+  return { qg: d ? d.qg : Math.max(1, Math.min(R.max || 1, Math.ceil(R.sus / 2) || 1)), qget: null };
+}
 function openRoute(st, a, b, ra, qa, rb, qb) {
   const r = { id: (st.routeSeq = (st.routeSeq || 0) + 1), a: a.id, b: b.id, ra, qa, rb, qb, start: st.turn, sa: 0, sb: 0 };
   (st.routes || (st.routes = [])).push(r);
@@ -1815,12 +2020,11 @@ function cutRoute(st, r, why, by) {
 }
 const cutRoutesBetween = (st, a, b, why, by) => { for (const r of (st.routes || []).slice()) if ((r.a === a && r.b === b) || (r.a === b && r.b === a)) cutRoute(st, r, why, by); };
 const dropRoutesOf = (st, id) => { for (const r of routesOf(st, id)) cutRoute(st, r, 'gone'); };
-// stockpile cap: capTurns of production plus route inflow (food also keeps a few turns of eating)
+// stockpile cap: capTurns of production plus route inflow; food and comforts keep only capEatTurns of eating (they spoil)
 function stockCap(st, n, id) {
-  const E = CONFIG.econ, f = st ? flowsOf(st, n.id) : { inn: {} };
-  let cap = Math.max(E.capMin, E.capTurns * (prodOf(n, id) + (f.inn[id] || 0)));
-  if (catOf(id) === 'staple' || catOf(id) === 'delicacy') cap = Math.max(cap, 4 * needOf(n, catOf(id)));
-  return cap;
+  const E = CONFIG.econ, f = st ? flowsOf(st, n.id) : { inn: {} }, c = catOf(id);
+  if (c === 'staple' || c === 'delicacy') return Math.max(E.capMin, E.capEatTurns * needOf(n, c));
+  return Math.max(E.capMin, E.capTurns * (prodOf(n, id) + (f.inn[id] || 0)));
 }
 // eat from a group of interchangeable resources, most plentiful first; returns the share of the need covered
 function consume(n, cat, need) {
@@ -1842,7 +2046,7 @@ function consume(n, cat, need) {
 // production, route deliveries, consumption, stock caps — once per turn, before growth
 function economyTurn(world, st) {
   const nations = aliveNations(st);
-  for (const n of nations) { n.stock = n.stock || {}; for (const id in n.resources) n.stock[id] = stockOf(n, id) + prodOf(n, id);
+  for (const n of nations) { n.inland = inlandOf(st, n); n.stock = n.stock || {}; for (const id in n.resources) n.stock[id] = stockOf(n, id) + prodOf(n, id);
     n.forage = forageOf(st, n); const fid = forageId(n); n.stock[fid] = stockOf(n, fid) + n.forage; }
   for (const r of (st.routes || []).slice()) {
     const A = st.nations[r.a], B = st.nations[r.b];
@@ -2009,12 +2213,12 @@ function applyAction(world, st, nid, act, fromPlayer) {
         if (ans.q >= want) { logEvent(st, `${capFirst(o.tribeName)} agreed to your request.`, 'trade', [nid, o.id]); openRoute(st, n, o, act.give, qg, act.get, want); }
         else if (ans.q >= 1) st.counterOffer = { target: o.id, give: act.give, qg, get: act.get, qget: ans.q, asked: want,
           note: ans.why === 'spare' ? `We can spare ${ans.q} ${R2.name}, not ${want}.` : `For that, we can send ${ans.q} ${R2.name}, not ${want}.` };
-        else logEvent(st, `${capFirst(o.tribeName)} declined your request for ${R2.name}${ans.why === 'alarm' ? ': they fear you' : ans.why === 'none' ? '' : ': they cannot spare any'}.`, 'trade', [nid, o.id]);
+        else { setCool(st, 'r', nid, o.id, act.give); logEvent(st, `${capFirst(o.tribeName)} declined your request for ${R2.name}${ans.why === 'alarm' ? ': they fear you' : ans.why === 'none' ? '' : ': they cannot spare any'}.`, 'trade', [nid, o.id]); }
         return;
       }
       const c = counterRoute(st, o, n, act.give, qg);
       if (c) { recordKnow(st, o.id, 'res', { id: c.get }); st.counterOffer = { target: o.id, give: act.give, qg, get: c.get, qget: c.qget }; }
-      else logEvent(st, `${capFirst(o.tribeName)} refused a route for your ${RESOURCE_BY_ID[act.give].name}.`, 'trade', [nid, o.id]);
+      else { setCool(st, 'r', nid, o.id, act.give); logEvent(st, `${capFirst(o.tribeName)} refused a route for your ${RESOURCE_BY_ID[act.give].name}.`, 'trade', [nid, o.id]); }
       return;
     }
     const qget = Math.max(1, Math.round(act.qget || 1));
@@ -2022,7 +2226,7 @@ function applyAction(world, st, nid, act, fromPlayer) {
     if (o.id === st.player) { fx(st, { k: 'trade', a: nid, b: o.id, vis: true, offer: true }); recordKnow(st, nid, 'contact'); recordKnow(st, nid, 'res', { id: act.give }); st.pending.push({ type: 'route', from: nid, give: act.give, qg, get: act.get, qget }); return; }
     if (!hasEmbassy(st, nid, o.id)) { // no embassy: a blind offer, the partner chooses what it sends back
       const c = counterRoute(st, o, n, act.give, qg);
-      if (c && wantOf(st, n, c.get, c.qget) + routeBonus(st, n) >= qg * RESOURCE_BY_ID[act.give].value * 0.8) openRoute(st, n, o, act.give, qg, c.get, c.qget);
+      if (c && qg <= fairQ(st, n, act.give, c.get, c.qget) && wantOf(st, n, c.get, c.qget) + routeBonus(st, n) >= qg * RESOURCE_BY_ID[act.give].value * 0.8) openRoute(st, n, o, act.give, qg, c.get, c.qget);
       else { setCool(st, 'r', nid, o.id, act.give); fx(st, { k: 'trade', a: nid, b: o.id, vis: seenBy(st, [nid, o.id]), refused: true }); }
     } else if (acceptsRoute(st, o, n, act.give, qg, act.get, qget)) openRoute(st, n, o, act.give, qg, act.get, qget);
     else { setCool(st, 'r', nid, o.id, act.give); fx(st, { k: 'trade', a: nid, b: o.id, vis: seenBy(st, [nid, o.id]), refused: true }); }
@@ -2077,12 +2281,17 @@ function aiChoose(world, st, n, proposalsLeft) {
         for (const give of Object.keys(n.resources)) {
           if (give === get || (cat && catOf(give) === cat) || cooling(st, 'r', n.id, o.id, give)) continue;
           const spg = spareOf(st, n, give); if (spg < 1) continue;
-          const qg = Math.min(spg, Math.max(1, Math.ceil(qget * rv(get) * askFactor(st, o, n) / rv(give) * 1.05)));
-          if (!isP && !acceptsRoute(st, o, n, give, qg, get, qget)) continue;
-          const gain = wantOf(st, n, get, qget) + routeBonus(st, n) - qg * rv(give) * 0.8;
+          let qq = qget, qg = Math.min(spg, Math.max(1, Math.ceil(qq * rv(get) * askFactor(st, o, n) / rv(give) * 1.05)));
+          // keep the deal within both sides' value bands: o will not give far more than it gets, nor will n
+          const lo = Math.ceil(qq * rv(get) / (valueBand(st, o, give) * rv(give)) - 1e-9);
+          if (qg < lo) qg = Math.min(spg, lo);
+          if (qg < lo) { qq = Math.floor(qg * rv(give) * valueBand(st, o, give) / rv(get) + 1e-9); if (qq < 1) continue; }
+          if (qg > fairQ(st, n, give, get, qq)) { qq = Math.min(sp, Math.ceil(qg * rv(give) / (valueBand(st, n, get) * rv(get)) - 1e-9)); if (qg > fairQ(st, n, give, get, qq)) continue; }
+          if (!isP && !acceptsRoute(st, o, n, give, qg, get, qq)) continue;
+          const gain = wantOf(st, n, get, qq) + routeBonus(st, n) - qg * rv(give) * 0.8;
           if (!cat && gain <= 0) continue;
           const sc = gain - (isP ? 1 : 0);
-          if (!best || sc > best.sc) best = { sc, x, give, qg, get, qget };
+          if (!best || sc > best.sc) best = { sc, x, give, qg, get, qget: qq };
         }
       }
     }
@@ -2107,6 +2316,12 @@ function aiChoose(world, st, n, proposalsLeft) {
   for (const b of rights) { const t = enemies.find(x => x.id === b); if (t && strengthRatio(n, N(t)) >= 0.7 && R() < A.retaliateChance[P]) return { type: 'attack', target: t }; }
   // fight current wars
   const atWar = enemies.filter(x => warBetween(st, n.id, x.id)).sort((p, q) => strengthRatio(n, N(q)) - strengthRatio(n, N(p)));
+  for (const x of atWar) { // a leader presses on; a lull is broken by an attack, or by an offer of peace
+    const w = warBetween(st, n.id, x.id), lead = scoreFor(w, n.id) >= W.leadScore, idle = st.turn - w.last, r = strengthRatio(n, N(x));
+    if (lead && r >= W.attackRatio && R() < W.leadAttackChance) return { type: 'attack', target: x };
+    if (idle >= W.idlePushTurns && r >= 0.7 && R() < 0.8) return { type: 'attack', target: x };
+    if ((lead && r < W.attackRatio) || (idle >= W.idlePushTurns && r < 0.7)) { w.offer = st.turn; return { type: 'peace', target: { key: 'n:' + x.id, kind: 'nation', id: x.id, link: 'any' } }; }
+  }
   if (atWar.length && strengthRatio(n, N(atWar[0])) >= W.attackRatio) { if (R() < W.attackChance) return { type: 'attack', target: atWar[0] }; rest = true; }
   // revenge on a recent attacker
   const hit = st.attackedBy && st.attackedBy[n.id];
@@ -2122,8 +2337,20 @@ function aiChoose(world, st, n, proposalsLeft) {
   if (!rest) for (const t of reach) {
     const o = N(t); if (opinion(st, n.id, o.id) >= CONFIG.rep.hostile) continue;
     const r = strengthRatio(n, o);
-    if ((warsOf(st, o.id).length && r >= 0.6 && R() < CONFIG.rep.gangUpChance) || (r >= 0.9 && R() < CONFIG.rep.hostileWarChance))
+    const temper = warBetween(st, n.id, o.id) ? 1 : W.declareFactor[P]; // traders and isolationists seldom pile on
+    if ((warsOf(st, o.id).length && r >= 0.6 && R() < CONFIG.rep.gangUpChance * temper) || (r >= 0.9 && R() < CONFIG.rep.hostileWarChance * temper))
       return warBetween(st, n.id, o.id) ? { type: 'attack', target: t } : { type: 'war', target: t };
+  }
+  // aggressive nations hunt weaker neighbours holding goods they lack, while the world is not yet alarmed by them
+  if (P === 'aggressive' && !rest && !warsOf(st, n.id).length && maxAlarmToward(st, n.id) < W.preyAlarmMax && R() < W.preyChance) {
+    const lacks = o => Object.keys(o.resources).some(id => !n.resources[id] && (catOf(id) !== 'precious' || R() < 0.5));
+    const a = pickAttack(o => lacks(o) && !routeBetween(st, n.id, o.id), W.preyRatio); if (a) return a;
+  }
+  // isolationists close their borders when a much stronger warlike neighbour looms, or when they need no one
+  if (P === 'isolationist' && n.id !== st.player) {
+    const threat = reach.some(x => { const o = N(x); return o.personality === 'aggressive' && strengthRatio(o, n) >= A.threatRatio; }) || warsOf(st, n.id).length > 0;
+    const selfSuff = needsOf(n).survive && needsOf(n).enjoy && groupBalance(st, n, 'staple') >= 0 && groupBalance(st, n, 'delicacy') >= 0;
+    if ((threat && R() < A.threatIsolateChance) || (selfSuff && R() < A.selfSufficientIsolateChance)) return { type: 'isolate' };
   }
   if (st.player != null && st.nations[st.player] && st.nations[st.player].alive && n.id !== st.player && R() < A.spyOnPlayerChance) return { type: 'spy', target: { key: 'n:' + st.player, kind: 'nation', id: st.player, link: 'any' } };
   const nd = needsOf(n);
@@ -2173,8 +2400,9 @@ function netGrowth(st, n) {
   const raw = growthRate(n, st);
   const room = Math.max(0, 1 - n.pop / (capacityOf(st, n) * CONFIG.econ.softCapMult)), food = foodRoom(st, n);
   let rate = raw > 0 ? raw * room * food : raw;
+  const Gc = CONFIG.growth, kneed = rate > Gc.knee; if (kneed) rate = Gc.knee + (rate - Gc.knee) * Gc.kneeSlope; // diminishing returns near the top
   const capped = rate > CONFIG.growth.maxGrowth; if (capped) rate = CONFIG.growth.maxGrowth;
-  return { raw, room, food, capped, rate };
+  return { raw, room, food, capped, kneed, rate };
 }
 function capacityOf(st, n) { return n.territories.reduce((s, t) => s + st.cap[t], 0); }
 
@@ -2718,12 +2946,14 @@ function nationCard(n, opts = {}) {
   const res = opts.noRes ? '' : `<h3>Resources</h3>${ids && ids.length ? `<div class="res">${ids.map(id => { const R = RESOURCE_BY_ID[id];
     return `${rb(id)}<span>Has ${esc(R.name)}${v.live ? '' : ` <small class="asof">seen turn ${v.resSeen[id]}</small>`}</span><em>${v.resources[id]} × ${R.value}</em>`; }).join('')}</div>` : ids ? '<p class="none">No resources.</p>' : ''}
     ${partial ? '<p class="none">Other holdings unknown — trade, spy, attack or open an embassy.</p>' : ''}`;
-  return `${head}<p class="sub">${sub}</p>${lvl}
+  return `${head}<p class="sub">${sub}</p>${llChip(n)}${lvl}
     <div class="big"><div><strong>${v.pop != null ? fmtPop(v.pop) : '?'}</strong>population${asOf(v, 'pop')}</div>${v.live ? `<div><strong>${fmtTrend(trendOf(n))}</strong>last turn</div>` : ''}<div><strong>${wealth}</strong>wealth</div></div>
     <div class="need">${needPill('Survive', nd.survive, true)}${needPill('Enjoy', nd.enjoy)}${needPill('Thrive', nd.thrive)}${asOf(v, 'needs')}</div>
     <p class="sub tal">${v.talents ? `Talent${v.talents.length > 1 ? 's' : ''}: ${v.talents.map(t => `<b>${esc(TALENT_BY_ID[t].name)}</b>${TALENT_BY_ID[t].art ? ' (art)' : ''}`).join(', ')}${asOf(v, 'talents')}` : 'Talents: unknown'}</p>
     ${res}${warLine(n)}${isMe ? '' : embassyLines(n) + theyKnowLine(n)}`;
 }
+// landlocked perks (geography is public)
+const llChip = n => n.inland ? `<p class="sub"><span class="chip ll" title="No coast: caravans carry trade and embassies two lands away; defending armies are ${Math.round((CONFIG.landlocked.defend - 1) * 100)}% stronger; cannot be attacked from the sea">⛰ Landlocked: caravans, natural defence</span></p>` : '';
 // actions the player could take against nation n right now (shown in the nation panel for tap use)
 function quickActions(n) {
   const g = G(), me = playerNation(); if (!me || !me.alive || g.playerFallen || n.id === me.id) return '';
@@ -2761,10 +2991,11 @@ function renderMe() {
   const rep = Math.round(me.rep || 0);
   el.innerHTML = `<div class="card mine">${nationCard(me, { noRes: true })}
     <p class="sub rep">Reputation: <b class="${rep >= 25 ? 'up' : rep <= -25 ? 'down' : ''}">${rep > 0 ? '+' : ''}${rep} · ${repLabel(rep)}</b> <small>how other nations see you</small></p>
-    ${alarmHtml(g, me)}${growthHtml(g, me)}${studyHtml(g, me)}
+    ${advisorHtml(g, me)}${alarmHtml(g, me)}${growthHtml(g, me)}${studyHtml(g, me)}
     ${economyHtml(g, me)}
     <p class="sub emb">Your embassies: ${out.length ? out.map(x => esc(x.name)).join(', ') : 'none'} · Embassies with you: ${inn.length ? inn.map(x => esc(x.name)).join(', ') : 'none'}</p></div>`;
   el.querySelectorAll('[data-cancel]').forEach(b => b.onclick = () => cancelMyRoute(+b.dataset.cancel));
+  if ($('advisor')) $('advisor').onclick = () => { useDeal(S.advice); $('act').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
   el.querySelectorAll('[data-abandon]').forEach(b => b.onclick = () => modal(`<h2>Abandon your study?</h2><p>All progress on ${esc(TALENT_BY_ID[me.study.talent].name)} is lost. It does not use your turn.</p>`, [['Keep studying', false], ['Abandon', true]], ok => { if (ok) { abandonStudy(S.game, S.game.nations[S.game.player]); save(); renderAll(); } }));
 }
 function alarmHtml(g, me) {
@@ -2839,7 +3070,7 @@ function renderActions() {
   else if (me.isolated && c.type !== 'isolate' && !(c.type === 'attack' && isoStrike)) detail = `<p class="hint">You are isolated: you pass every turn until you end isolation (that uses this turn's action)${isoStrike ? '. You may still strike back at the spy you caught, without leaving isolation: choose Attack' : ''}.</p>`;
   else if (TARGETED.includes(c.type)) {
     const ts = currentTargets();
-    detail = `<p class="hint">Choose a target on the map or here.</p><div class="chips">${ts.map(t => {
+    detail = `${c.type === 'trade' ? suggestHtml(g, me, c) : ''}<p class="hint">Choose a target on the map or here.</p><div class="chips">${ts.map(t => {
       const o = t.kind === 'nation' ? g.nations[t.id] : null, on = c.target && c.target.key === t.key;
       const label = o ? o.name : 'Ruins of ' + S.world.territories[t.id].name, col = o ? o.color : RUIN_COLOR;
       const extra = [c.type === 'embassy' ? embassyCost(me, o).cost.toLocaleString('en') + ' people' : c.type === 'spy' ? spyCost(me, o).toLocaleString('en') + ' people' : '', t.how || ''].filter(Boolean).join(' · ');
@@ -2859,11 +3090,12 @@ function renderActions() {
   el.querySelectorAll('[data-act]').forEach(b => b.onclick = () => { if (b.dataset.act === 'learn') return openLearn(); S.choice = { type: b.dataset.act }; renderActions(); draw(); });
   if ($('learn-change')) $('learn-change').onclick = openLearn;
   const rq = $('get'), rqq = $('qget');
-  if (rq) rq.onchange = () => { S.choice.get = rq.value || null; renderActions(); };
+  if (rq) rq.onchange = () => { S.choice.get = rq.value || null; S.choice.qget = null; renderActions(); };
   if (rqq) rqq.onchange = () => { S.choice.qget = +rqq.value; renderActions(); };
   el.querySelectorAll('[data-tgt]').forEach(b => b.onclick = () => chooseTarget(currentTargets().find(t => t.key === b.dataset.tgt)));
+  el.querySelectorAll('[data-deal]').forEach(b => b.onclick = () => useDeal(S.deals[+b.dataset.deal]));
   const gv = $('give');
-  if (gv) gv.onchange = () => { S.choice.give = gv.value; renderActions(); };
+  if (gv) gv.onchange = () => { S.choice.give = gv.value; S.choice.qg = null; if (S.choice.get) S.choice.qget = null; renderActions(); };
   const qv = $('qg');
   if (qv) qv.onchange = () => { S.choice.qg = +qv.value; renderActions(); };
 
@@ -2891,8 +3123,11 @@ function actionDetail(me, c) {
     return `<p class="hint">Spy on ${esc(o.name)}: costs <b>${cost.toLocaleString('en')} people</b>${hasTalent(me, 'diplomacy') ? ' (halved by your Diplomacy talent)' : ''}, <b>${Math.round(CONFIG.spyCatchChance * 100)}% risk of capture. If caught, they may attack you next turn without warning</b>, and hold a grudge for ${CONFIG.spyGrudgeTurns} turns. Success reveals one fact you do not know yet.</p>`; }
   const o = g.nations[t.id];
   const mine = [...new Set([...Object.keys(me.resources).filter(id => me.resources[id] > 0)])];
-  if (!c.give || !mine.includes(c.give)) c.give = mine[0];
-  const spare = id => spareOf(g, me, id), maxQ = Math.max(1, Math.min(12, spare(c.give) || Math.ceil(prodOf(me, c.give) / 2)));
+  const sized = (S.deals || []).find(d => d.o === o.id) || adviseTrades(S.world, g, me.id, o.id)[0];
+  if (!c.give || !mine.includes(c.give)) { c.give = sized ? sized.give : mine[0]; c.qg = null; }
+  const live = hasEmbassy(g, me.id, o.id) && !o.isolated;
+  if (c.qg == null || (live && c.get && c.qget == null)) { const z = sizeDeal(S.world, g, me.id, o.id, c.give, live ? c.get : null); if (c.qg == null) c.qg = z ? z.qg : 1; if (z && z.qget && c.qget == null) c.qget = z.qget; }
+  const spare = id => spareOf(g, me, id), maxQ = Math.max(c.qg || 1, Math.min(CONFIG.advisor.maxQ, Math.max(12, giveRoom(g, me, c.give).max)));
   c.qg = Math.max(1, Math.min(maxQ, c.qg || 1));
   const opt = ids => ids.map(id => `<option value="${id}"${id === c.give ? ' selected' : ''}>${esc(RESOURCE_BY_ID[id].name)} (value ${RESOURCE_BY_ID[id].value}, spare ${spare(id)}/turn)</option>`).join('');
   const qopt = Array.from({ length: maxQ }, (_, i) => i + 1).map(q => `<option value="${q}"${q === c.qg ? ' selected' : ''}>${q}</option>`).join('');
@@ -2901,13 +3136,48 @@ function actionDetail(me, c) {
   if (hasEmbassy(g, me.id, o.id) && !o.isolated) { // the embassy shows their live stores: ask for something specific
     const theirs = Object.keys(o.resources).filter(id => o.resources[id] > 0 && id !== c.give);
     if (c.get && !theirs.includes(c.get)) c.get = null;
-    c.qget = Math.max(1, Math.min(12, c.qget || 1));
-    req = `<div class="trade"><label for="get">Request from ${esc(o.name)} every turn</label><div class="tq"><select id="qget" aria-label="Units per turn requested"${c.get ? '' : ' disabled'}>${Array.from({ length: 12 }, (_, i) => i + 1).map(q => `<option value="${q}"${q === c.qget ? ' selected' : ''}>${q}</option>`).join('')}</select>
+    const maxR = CONFIG.advisor.maxQ; c.qget = Math.max(1, Math.min(maxR, c.qget || 1));
+    req = `<div class="trade"><label for="get">Request from ${esc(o.name)} every turn</label><div class="tq"><select id="qget" aria-label="Units per turn requested"${c.get ? '' : ' disabled'}>${Array.from({ length: maxR }, (_, i) => i + 1).map(q => `<option value="${q}"${q === c.qget ? ' selected' : ''}>${q}</option>`).join('')}</select>
       <select id="get"><option value="">Let them choose</option>${theirs.map(id => `<option value="${id}"${id === c.get ? ' selected' : ''}>${esc(RESOURCE_BY_ID[id].name)} (they hold ${fmtQ(stockOf(o, id))})</option>`).join('')}</select></div></div>
       <p class="hint">Your embassy lets you ask for specific goods. They accept, offer less, or decline, depending on what they can spare, what they need, and how they see you.</p>`;
   } else c.get = null;
-  return `<div class="trade"><label for="give">Send ${esc(o.name)} every turn</label><div class="tq"><select id="qg" aria-label="Units per turn">${qopt}</select><select id="give">${opt(mine)}</select></div></div>${req}${room}
+  return `<div class="trade"><label for="give">Send ${esc(o.name)} every turn</label><div class="tq"><select id="qg" aria-label="Units per turn">${qopt}</select><select id="give">${opt(mine)}</select></div></div>${req}${fairHtml(me, c)}${room}
     <p class="hint">A trade route: you send this every turn, and they answer with what they would send back each turn, or refuse. Only what they offer becomes known to you. The route runs until either side cancels it (free, but costs a little reputation) or war cuts it. Each route adds +${(CONFIG.routes.prosperity * 100).toFixed(1)}% growth.</p>`;
+}
+// suggested deals at the top of the Trade panel: for the chosen partner, or the best across all partners
+function suggestHtml(g, me, c) {
+  const only = c.target && c.target.kind === 'nation' ? c.target.id : null;
+  const ds = S.deals = adviseTrades(S.world, g, me.id, only).slice(0, only != null ? 3 : CONFIG.advisor.show);
+  if (!ds.length) return only != null ? `<div class="sugg"><h4>Suggested deals</h4><p class="hint">No clear deal with ${esc(g.nations[only].name)} right now: you have little to spare that they would take.</p></div>` : '';
+  return `<div class="sugg" aria-label="Suggested deals"><h4>Suggested deals</h4>${ds.map((d, i) => `<div class="deal">
+    <p class="why">${esc(d.line)}</p>
+    <p class="terms">${d.get ? `Send ${d.qg} ${esc(RESOURCE_BY_ID[d.give].name)} ⇄ ask ${d.qget} ${esc(RESOURCE_BY_ID[d.get].name)} per turn` : `Offer ${d.qg} ${esc(RESOURCE_BY_ID[d.give].name)} per turn to ${esc(d.name)}; they choose what to send`}<span class="acc ${d.label}">${d.label}</span>${d.drawsDown ? ' <small>(draws down stores)</small>' : ''}</p>
+    ${d.notes.length ? `<p><small>${d.notes.map(esc).join(' · ')}</small></p>` : ''}
+    <button type="button" data-deal="${i}">Use this deal</button></div>`).join('')}</div>`;
+}
+// pre-fill the trade form with a suggestion; the player still confirms or edits it
+function useDeal(d) {
+  if (!d) return;
+  S.choice = { type: 'trade', target: d.target, give: d.give, qg: d.qg, get: d.get || null, qget: d.qget || null };
+  renderActions(); draw();
+  const f = $('give'); if (f) f.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+// "You give 12 value · you get 12 value · fair"
+function fairHtml(me, c) {
+  const give = c.qg * RESOURCE_BY_ID[c.give].value;
+  const e = c.target ? estimateDeal(S.world, G(), me.id, c.target.id, c.give, c.qg, c.get, c.qget || 1) : null, acc = e ? ` <span class="acc ${e.label}">${e.label}</span>` : '';
+  if (!c.get) return `<p class="fair">You give <b>${give}</b> value · they choose what to send back${acc}</p>`;
+  const get = (c.qget || 1) * RESOURCE_BY_ID[c.get].value, r = give / Math.max(1, get);
+  const [cls, word] = r > 1.18 ? ['gen', 'generous'] : r < 0.85 ? ['greedy', 'greedy'] : ['ok', 'fair'];
+  return `<p class="fair" aria-label="fairness">You give <b>${give}</b> value · you get <b>${get}</b> value · <b class="${cls}">${word}</b>${acc}</p>`;
+}
+// one advisor line for the player panel when something is urgent
+function advisorHtml(g, me) {
+  if (S.play || me.isolated) return '';
+  const d = adviseTrades(S.world, g, me.id).find(x => x.urg >= 2.5 && x.label !== 'unlikely');
+  S.advice = d || null; if (!d) return '';
+  const what = d.get ? `${esc(d.name)} could trade you ${esc(RESOURCE_BY_ID[d.get].name)}` : `offer ${esc(d.name)} your ${esc(RESOURCE_BY_ID[d.give].name)}`;
+  return `<button type="button" class="advisor" id="advisor">💡 ${esc(d.short)}: ${what} (${d.label})</button>`;
 }
 function readyAction() {
   const c = S.choice; if (!c || !c.type) return { type: 'pass' };
@@ -2922,7 +3192,7 @@ function endLabel() {
   const names = { learn: 'Start studying', trade: c.get ? 'Request route' : 'Offer route', attack: 'Attack', war: 'Declare war', peace: 'Offer peace', spy: 'Send spy', ally: 'Propose union', embassy: 'Open embassy', isolate: playerNation()?.isolated ? 'End isolation' : 'Isolate', pass: 'Pass' };
   return `${names[c.type]} and end turn`;
 }
-function chooseTarget(t) { if (!t || !S.choice) return; S.choice.target = t; S.choice.give = S.choice.get = null; renderActions(); draw(); }
+function chooseTarget(t) { if (!t || !S.choice) return; S.choice.target = t; S.choice.give = S.choice.get = S.choice.qg = S.choice.qget = null; renderActions(); draw(); }
 
 function renderInfo() {
   const g = G(), el = $('info'); if (!g) return;
@@ -3463,7 +3733,7 @@ function hideRoutePop() { const el = $('rpop'); el.hidden = true; el.innerHTML =
 // A plain-text game report (what the player can see, fog respected) and a full save string, for pasting
 // into a chat. The full save is the complete game state as JSON (the map regenerates from the seed),
 // gzip+base64 encoded when large: "PP-SAVE-GZ-B64:<base64>".
-const BUILD = 'phase10-2026-12-12';
+const BUILD = 'phase12-2026-12-12';
 const SAVE_MARK = '--- SAVE DATA ---', GZ_PREFIX = 'PP-SAVE-GZ-B64:';
 const pct = x => `${x >= 0 ? '+' : '−'}${Math.abs(x * 100).toFixed(1)}%`;
 // names the player's nation carried before, oldest unions last: "A + B (A was formerly C + D)"
@@ -3487,6 +3757,7 @@ function growthParts(g, n) {
 function growthSummary(g, n) {
   const parts = growthParts(g, n), ng = netGrowth(g, n), up = warsOf(g, n.id).length * upkeepRate(n), notes = [];
   if (ng.raw > 0 && ng.room * ng.food < 0.995) notes.push(`limited ×${(ng.room * ng.food).toFixed(2)} by ${ng.food < ng.room ? 'a thin food surplus' : 'crowded land'}`);
+  if (ng.kneed && !ng.capped) notes.push(`growth above ${pct(CONFIG.growth.knee)} counts at ${Math.round(CONFIG.growth.kneeSlope * 100)}%`);
   if (ng.capped) notes.push(`capped at ${pct(CONFIG.growth.maxGrowth)}`);
   if (up) notes.push(`war upkeep ${pct(-up)}`);
   return { parts, notes, total: ng.rate - up, capped: ng.capped };
@@ -3677,7 +3948,7 @@ function openLearn() {
       return `<span class="${have >= q ? 'up' : 'down'}">${have >= q ? '✓' : '✗'} ${q} ${esc(nm)}</span>`; }).join(' + ')).join(' <small>or</small> ');
     const dur = `${ti.turns} turns${ti.known.length ? ` with ${esc(ti.known.map(o => o.name).join(', '))}` : ti.hidden ? ' (with unknown help)' : ` · ${CONFIG.learn.oneTeacher} with a teacher, ${CONFIG.learn.twoTeachers} with two`}`;
     const why = has ? 'You have this' : needCoast ? 'Requires a coast' : busy ? 'Finish or abandon your current study first' : '';
-    return `<li class="lrow${has ? ' has' : ''}"><div><b>${esc(T0.name)}</b>${T0.art ? ' <small class="art">art</small>' : ''}${T0.id === 'shipbuilding' ? ' <small>requires coast</small>' : ''}<br><small>${esc(TALENT_INFO[T0.id])}</small>
+    return `<li class="lrow${has ? ' has' : ''}"><div><b>${esc(T0.name)}</b>${T0.art ? ' <small class="art">art</small>' : ''}${T0.id === 'shipbuilding' ? ' <small>requires coast</small>' : ''}<br><small>${esc(TALENT_INFO[T0.id])}${needCoast ? ' You are landlocked: your caravans already reach two lands away, and your hills give natural defence.' : ''}</small>
       ${has ? '' : `<br><small>${dur} · per turn: ${up}${payable ? '' : ' <span class="down">(you would stall now)</span>'}</small>`}</div>
       <button type="button" data-learn="${T0.id}"${why ? ' disabled' : ''}>${why ? esc(why) : 'Study'}</button></li>`;
   }).join('');
@@ -3723,6 +3994,7 @@ function startGame(seed, state) {
   seed = String(seed).trim().slice(0, 40) || String(Date.now() % 1e6);
   S.world = generateWorld(seed);
   S.game = state || newGame(S.world);
+  if (!S.game.coast) { S.game.coast = S.world.territories.map(t => t.coastal ? 1 : 0); for (const n of Object.values(S.game.nations)) n.inland = inlandOf(S.game, n); }
   window.world = S.world;
   S.hover = -1; S.inspect = null; S.choice = null;
   $('seed').value = seed; setUrl(seed);
@@ -3793,7 +4065,7 @@ const ro = new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(layout, 
 ro.observe(wrap);
 
 /* ---------------------------- boot + test hooks ---------------------------- */
-window.PowerAndPolitics = { generateWorld, RESOURCES, TALENTS, CONFIG, assignEconomy, newGame, endTurn, beginTurn, finishTurn, resolveConquest, resolveCounter, applyAction, validTargets, resolveProposal, needsOf, embassyCost, spyCost, viewOf, hasEmbassy, warBetween, activeWars, counterRoute, openRoute, cutRoute, routesOf, spareOf, repLabel, economyTurn };
+window.PowerAndPolitics = { generateWorld, RESOURCES, TALENTS, CONFIG, assignEconomy, newGame, endTurn, beginTurn, finishTurn, resolveConquest, resolveCounter, applyAction, validTargets, resolveProposal, needsOf, embassyCost, spyCost, viewOf, hasEmbassy, warBetween, activeWars, counterRoute, openRoute, cutRoute, routesOf, spareOf, repLabel, economyTurn, adviseTrades, tradeNeeds, sizeDeal, estimateDeal, answerRequest, acceptsRoute, fairQ, netGrowth, groupBalance };
 window.__mapState = S;
 window.__startPlayback = startPlayback; // test hooks
 window.__share = { reportText: () => reportText(S.game), encodeSave: () => encodeSave(S.game), decodeSave, openShare };
