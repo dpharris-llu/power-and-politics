@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Power and Politics — World Map</title>
-<meta name="claude:search" content="Power and Politics, a turn-based strategy game on a procedurally generated fantasy world map. You lead one of twenty tribes and each turn trade, open embassies, spy, declare war, attack, make peace, ally, isolate or pass, while nineteen computer tribes do the same; population is the score. Fog of war hides other nations until you learn about them through embassies, trade, spies or battle. Shows a clean atlas map with a crowned gold-outlined player nation, a world wars list, a leaderboard and a chronicle of events. Similar to a light grand-strategy or diplomacy board game.">
+<meta name="claude:search" content="Power and Politics, a turn-based strategy game on a procedurally generated fantasy world map. You lead one of twenty tribes and each turn trade, open embassies, spy, declare war, fight multi-turn wars tracked by a war score, make peace, ally, isolate or pass, while nineteen computer tribes do the same; population is the score. Fog of war hides other nations until you learn about them through embassies, trade, spies or battle. Shows a clean atlas map with a crowned gold-outlined player nation, a world wars list, a leaderboard and a chronicle of events. Similar to a light grand-strategy or diplomacy board game.">
 <style>
 :root{color-scheme:dark;--bg:#0d2a2e;--bg2:#12363b;--line:#24525a;--ink:#eaf2ef;--mute:#a9c3c0;--acc:#ffb4a2;--gold:#e8b93a}
 *{box-sizing:border-box;min-width:0}
@@ -52,13 +52,16 @@ details{margin-top:8px}summary{cursor:pointer;font-size:14px;color:var(--mute);m
 .sub.emb,.sub.war{margin-top:6px}.sub.war b{color:#ffb4a2}
 .qa{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .qa button{display:flex;flex-direction:column;justify-content:center;gap:2px;padding:4px 8px;font-size:14px}.qa small{font-weight:400;font-size:12px;color:var(--mute)}
-ul.wars{list-style:none;margin:0;padding:0;font-size:14px}ul.wars li{padding:3px 0}ul.wars small{color:var(--mute)}
+ul.wars{list-style:none;margin:0;padding:0;font-size:14px}ul.wars li{padding:5px 0;border-bottom:1px solid rgba(255,255,255,.05)}ul.wars small{color:var(--mute)}ul.wars li.mine{color:#f3cf74}
+.wbar{position:relative;display:block;height:6px;border-radius:3px;background:rgba(255,255,255,.08);margin:4px 0 2px;overflow:hidden}.wbar::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:1px;background:rgba(255,255,255,.35)}
+.wbar i{position:absolute;top:0;bottom:0;border-radius:3px}.wbar.c60::before{content:"";position:absolute;top:0;bottom:0;left:80%;width:1px;background:#e8b93a}
+.btns button small{display:block;font-size:11px;font-weight:400;opacity:.85}.warcost{color:#f0a493;font-size:13px;margin:2px 0}
 #chron{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:8px 12px;height:150px;display:flex;flex-direction:column;flex:none}
 #chron h3{margin:0 0 4px}
 #log{list-style:none;margin:0;padding:0;overflow:auto;font-size:14px;line-height:1.45;flex:1}
 #log li{padding:2px 0;border-bottom:1px solid rgba(255,255,255,.04)}
 #log li b{color:var(--mute);font-weight:600;margin-right:6px;font-size:13px}
-#log li.p{color:#ffe7c2}#log li.k-war::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#e06a5a;margin-right:6px}
+#log li.p{color:#f3cf74;background:rgba(232,185,58,.07)}#log li.p .crown{width:13px;height:9px;margin-right:4px;vertical-align:-1px}#log li.k-war::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#e06a5a;margin-right:6px}
 #log li.k-ally::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#9db7f0;margin-right:6px}
 #log li.k-trade::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#8fd19e;margin-right:6px}
 #log li.k-fall::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#999;margin-right:6px}
@@ -892,6 +895,7 @@ function generateWorld(seedInput) {
    GAME ENGINE — game state is plain JSON, kept apart from the world.
    Functions take (world, state), mutate only state, and never touch the DOM.
    ====================================================================== */
+const SAVE_VERSION = 5; // bump when the rules change: older saves get a warning on Continue
 const CONFIG = {
   raidShare: 0.25,    // share of the defender's resource units taken by a raid (rounded up, at least 1)
   embassyCostShare: 0.01,       // embassy costs the builder 1% of its population...
@@ -904,13 +908,18 @@ const CONFIG = {
   spyCatchChance: 0.1,          // chance the spy is captured (nothing learned, cost still paid)
   spyGrudgeTurns: 10,
   spyRetaliationTurns: 1,       // after catching a spy, the victim may attack the spy's nation without declaring war for this many of its turns           // a nation that caught your spy holds a grudge this long
-  warWeariness: 0.005,  // growth lost per turn for each active war
+  warUpkeep: 0.01,      // every turn, each side loses this share of its people per active war (Medicine halves it)
   warStaleTurns: 8,     // a war with no battle for this many turns ends in peace
+  conquestWarScore: 60, // the attacker may take land only once its war score is at least this (ruins excepted)
+  forcedPeaceScore: 60, // when the defender pushes the score to minus this, the attacker must accept peace
   war: {
     declareFactor: { aggressive: 1, trader: 0.6, isolationist: 0.25 },
     greedChance: 0.35, revengeChance: { aggressive: 0.7, trader: 0.35, isolationist: 0.2 }, revengeTurns: 3, revengeRatio: 0.9,
-    attackChance: 0.8, attackRatio: 0.8,
-    sueChance: 0.3, sueAfterTurns: 2, acceptPeace: { aggressive: 0.25, trader: 0.7, isolationist: 0.85 }
+    attackChance: 0.6, attackRatio: 0.8,
+    sueChance: 0.3, sueAfterTurns: 2, acceptPeace: { aggressive: 0.25, trader: 0.7, isolationist: 0.85 },
+    // war score (−100..+100, from the declarer's view): each battle shifts it by scoreMin..scoreMin+scoreSpread
+    scoreMin: 20, scoreSpread: 20, losingScore: 40, losingSueChance: 0.6, exhaustedShare: 0.2,
+    dragOnTurns: 10, goalScore: 60, defenderGoalScore: 30, imposePeaceChance: { aggressive: 0.35, trader: 0.7, isolationist: 0.85 }
   },
   conquestCost: 0.25, // share of its own population an attacker loses when it chooses to take the land
   conquest: { aiKeepRatio: 2, aggressiveKeepRatio: 1.5, minAreaFactor: 0.8, aggressiveAnyLandChance: 0.5 },
@@ -919,7 +928,7 @@ const CONFIG = {
   battle: {
     militaryPerUnit: 0.15, militaryCap: 0.6, militaryResources: ['iron', 'copper', 'horses'], smithingIronMult: 2,
     warfareAttack: 1.3, engineeringDefend: 1.3, randMin: 0.75, randMax: 1.25,
-    winnerLoss: 0.05, loserLoss: 0.15
+    winnerLoss: 0.03, loserLoss: 0.08
   },
   trade: { diplomacyDiscount: 0.3 },
   ally: { threatRatio: 2, weakAcceptChance: 0.5, diplomacyBonus: 0.3, isolationistFactor: 0.5, fillsNeedChance: 0.85, maxTerritories: 5 },
@@ -961,18 +970,30 @@ const needsOf = n => ({ survive: hasCat(n, 'staple'), enjoy: hasCat(n, 'delicacy
 const wealthOf = n => Object.keys(n.resources).reduce((s, id) => s + RESOURCE_BY_ID[id].value * n.resources[id], 0);
 const aliveNations = st => Object.values(st.nations).filter(n => n.alive);
 const isFogged = (st, n) => n.isolated && !n.revealed && n.id !== st.player;
+// how chronicle text names a nation: the player is always "you" (its own name changes after unions)
+const who = (st, n, cap) => n.id === st.player ? (cap ? 'You' : 'you') : (cap ? capFirst(n.tribeName) : n.tribeName);
+const theirs = (st, n) => n.id === st.player ? 'your' : 'their';
 
-// priv: an event only its participants would know about (hidden from the player's chronicle unless involved)
+// The chronicle is what the player's nation could know.
+// public events (wars, peace, battles, conquests, unions, isolation, collapses) are always shown;
+// priv events (trades, embassies, rejected unions, raid loot) only when the player is a party or
+// has an embassy with a party at that moment, noted "(via your embassy in X)". Hidden ones are kept with priv: true.
 function logEvent(st, text, kind, involves, priv) {
-  const p = !!(involves && st.player != null && involves.includes(st.player));
-  st.log.push({ t: st.turn, text, kind: kind || 'info', p, priv: !!priv && !p });
+  const pl = st.player, ids = involves || [];
+  const p = pl != null && ids.includes(pl);
+  let hidden = false;
+  if (priv && !p) {
+    const host = pl == null ? undefined : ids.find(id => hasEmbassy(st, pl, id) && st.nations[id] && st.nations[id].alive && !st.nations[id].isolated);
+    if (host === undefined) hidden = true; else text = text.replace(/\.?$/, ` (via your embassy in ${st.nations[host].name}).`);
+  }
+  st.log.push({ t: st.turn, text, kind: kind || 'info', p, priv: hidden });
   if (st.log.length > CONFIG.log.keep) st.log.splice(0, st.log.length - CONFIG.log.keep);
 }
 
 function newGame(world) {
   const seedRng = makeRng(world.seed + '#game');
   const st = {
-    v: 1, seed: world.seed, turn: 1, rng: Math.floor(seedRng() * 2147483647), player: null, playerFallen: false,
+    v: 1, saveVersion: SAVE_VERSION, seed: world.seed, turn: 1, rng: Math.floor(seedRng() * 2147483647), player: null, playerFallen: false,
     nations: {}, owner: [], ruins: {}, cap: [], log: [], pending: [], history: [], nextId: world.territories.length,
     embassies: {}, knowledge: {},
     stats: { merges: 0, conquests: 0, collapses: 0, battles: 0, trades: 0, claims: 0 }
@@ -1038,38 +1059,75 @@ function winChance(a, d, samples = 400) { // UI estimate only; uses Math.random,
 }
 
 // ---- wars ----------------------------------------------------------------------------
-// st.wars: [{a, b, start, last, battles, lossA, lossB, end?}] — active while end is undefined
+// st.wars: [{a, b, start, last, battles, lossA, lossB, upA, upB, score, end?, why?}] — active while end is undefined
+// a declared (or struck first); score is from a's view; lossX are battle casualties, upX the upkeep paid
+const newWar = (st, a, b) => ({ a, b, start: st.turn, last: st.turn, battles: 0, lossA: 0, lossB: 0, upA: 0, upB: 0, score: 0 });
+const scoreFor = (w, id) => (w.a === id ? 1 : -1) * (w.score || 0);
+const upkeepRate = n => CONFIG.warUpkeep * (hasTalent(n, 'medicine') ? 0.5 : 1);
 const activeWars = st => (st.wars || []).filter(w => w.end == null);
 const warBetween = (st, a, b) => activeWars(st).find(w => (w.a === a && w.b === b) || (w.a === b && w.b === a));
 const warsOf = (st, id) => activeWars(st).filter(w => w.a === id || w.b === id);
 function declareWar(world, st, a, b) {
   if (warBetween(st, a.id, b.id)) return;
-  (st.wars || (st.wars = [])).push({ a: a.id, b: b.id, start: st.turn, last: st.turn, battles: 0, lossA: 0, lossB: 0 });
+  (st.wars || (st.wars = [])).push(newWar(st, a.id, b.id));
   st.stats.warsDeclared = (st.stats.warsDeclared || 0) + 1;
-  logEvent(st, `⚔ ${capFirst(a.tribeName)} declared war on ${b.tribeName}.`, 'war', [a.id, b.id]);
+  logEvent(st, `⚔ ${who(st, a, 1)} declared war on ${who(st, b)}.`, 'war', [a.id, b.id]);
   closeEmbassy(st, a.id, b.id, 'expelled'); closeEmbassy(st, b.id, a.id, 'expelled');
 }
 function endWar(st, w, why) {
   if (w.end != null) return;
-  w.end = st.turn;
+  w.end = st.turn; w.why = why;
   st.stats.warsEnded = (st.stats.warsEnded || 0) + 1;
   st.stats.warTurns = (st.stats.warTurns || 0) + (w.end - w.start);
-  if (why === 'peace') { const A = st.nations[w.a], B = st.nations[w.b]; logEvent(st, `🕊 ${capFirst(A.tribeName)} and ${B.tribeName} made peace.`, 'ally', [w.a, w.b]); }
+  const E = st.stats.warEnds || (st.stats.warEnds = {}); E[why] = (E[why] || 0) + 1;
+  const A = st.nations[w.a], B = st.nations[w.b];
+  const pair = B.id === st.player ? 'You and ' + A.tribeName : who(st, A, 1) + ' and ' + who(st, B);
+  if (why === 'peace' || why === 'stale') logEvent(st, `🕊 ${pair} made peace${why === 'stale' ? ' after the fighting died down' : ''}.`, 'ally', [w.a, w.b]);
+  if (why === 'forced') logEvent(st, `🕊 ${who(st, A, 1)} were beaten back and forced to accept peace with ${who(st, B)}.`, 'ally', [w.a, w.b]);
 }
 function endWarsOf(st, id) { for (const w of warsOf(st, id)) endWar(st, w, 'gone'); }
-// once per turn: stale wars fade out; the side that has lost more may sue for peace
+// would `winner` accept peace in war w now? (it has reached its goal, or the war has dragged on, or by temperament)
+function acceptsPeace(st, w, winner) {
+  const C = CONFIG.war, sc = scoreFor(w, winner.id), goal = w.a === winner.id ? C.goalScore : C.defenderGoalScore;
+  if (sc < 0) return true; // the side that is behind is glad of peace
+  if (sc >= goal || st.turn - w.start >= C.dragOnTurns) return rnd(st) < 0.5 + 0.5 * C.acceptPeace[winner.personality];
+  return rnd(st) < C.acceptPeace[winner.personality] * 0.4;
+}
+// a side is exhausted once its battle losses and upkeep exceed a share of what it has left
+const exhausted = (w, n) => (w.a === n.id ? w.lossA + w.upA : w.lossB + w.upB) > CONFIG.war.exhaustedShare * n.pop;
+// once per turn: stale wars fade out; a beaten attacker is forced into peace; the losing or exhausted side sues
 function warUpkeep(st) {
   const C = CONFIG.war;
   for (const w of activeWars(st)) {
     const A = st.nations[w.a], B = st.nations[w.b];
     if (!A.alive || !B.alive) { endWar(st, w, 'gone'); continue; }
-    if (st.turn - w.last >= CONFIG.warStaleTurns) { endWar(st, w, 'peace'); continue; }
-    if (st.turn - w.start < C.sueAfterTurns || w.lossA === w.lossB) continue;
-    const loser = w.lossA > w.lossB ? A : B, winner = loser === A ? B : A;
-    if (winner.id === st.player) { if (rnd(st) < C.sueChance * 0.5 && !st.pending.some(p => p.type === 'peace' && p.from === loser.id)) st.pending.push({ type: 'peace', from: loser.id }); continue; }
-    if (loser.id === st.player) continue;
-    if (rnd(st) < C.sueChance && rnd(st) < C.acceptPeace[winner.personality]) endWar(st, w, 'peace');
+    if (st.turn - w.last >= CONFIG.warStaleTurns) { endWar(st, w, 'stale'); continue; }
+    // the defender has the upper hand: the attacker must accept peace whenever the defender offers it
+    if (scoreFor(w, A.id) <= -CONFIG.forcedPeaceScore) {
+      if (B.id === st.player) { if (!st.pending.some(p => p.type === 'peace' && p.from === A.id)) st.pending.push({ type: 'peace', from: A.id, forced: true }); continue; }
+      if (rnd(st) < C.imposePeaceChance[B.personality]) { endWar(st, w, 'forced'); continue; }
+    }
+    if (st.turn - w.start < C.sueAfterTurns) continue;
+    for (const [me, other] of [[A, B], [B, A]]) {
+      const losing = scoreFor(w, me.id) <= -C.losingScore, tired = exhausted(w, me);
+      if (!losing && !tired) continue;
+      if (me.id === st.player) break; // the player sues with the Offer peace action
+      if (rnd(st) >= (losing ? C.losingSueChance : C.sueChance)) break;
+      if (other.id === st.player) { if (!st.pending.some(p => p.type === 'peace' && p.from === me.id)) st.pending.push({ type: 'peace', from: me.id }); }
+      else if (acceptsPeace(st, w, other)) endWar(st, w, 'peace');
+      break;
+    }
   }
+}
+// every turn at war costs both sides people, battle or not
+function payWarUpkeep(world, st) {
+  for (const w of activeWars(st)) for (const id of [w.a, w.b]) {
+    const n = st.nations[id]; if (!n || !n.alive) continue;
+    const loss = Math.round(n.pop * upkeepRate(n));
+    n.pop -= loss; if (id === w.a) w.upA += loss; else w.upB += loss;
+    st.stats.warUpkeep = (st.stats.warUpkeep || 0) + loss;
+  }
+  for (const n of aliveNations(st)) collapseIfNeeded(world, st, n);
 }
 
 // ---- embassies and the player's knowledge ----------------------------------------
@@ -1124,7 +1182,7 @@ function spyCandidates(st, o) {
   return out;
 }
 function spyFactText(st, o, key) {
-  const nm = id => st.nations[id] ? st.nations[id].name : '?';
+  const nm = id => id === st.player ? 'you' : st.nations[id] ? st.nations[id].name : '?';
   if (key.startsWith('res:')) { const id = key.slice(4); return `they have ${RESOURCE_BY_ID[id].name} ×${qtyOf(o, id)}`; }
   if (key === 'talents') return `their talent${o.talents.length > 1 ? 's are' : ' is'} ${o.talents.map(t => TALENT_BY_ID[t].name).join(', ')}`;
   if (key === 'pop') return `they number about ${fmtPop(o.pop)}`;
@@ -1145,7 +1203,7 @@ function doSpy(world, st, a, o) {
     const until = (o.id === st.player ? st.turn + 1 : st.turn) + CONFIG.spyRetaliationTurns - 1;
     ((st.retaliation || (st.retaliation = {}))[o.id] || (st.retaliation[o.id] = {}))[a.id] = until;
     if (o.id === st.player) st.pending.push({ type: 'caught', from: a.id });
-    if (isPlayer) logEvent(st, `Your spy was captured in ${o.name}! ${capFirst(o.tribeName)} are furious.`, 'war', [a.id, o.id]);
+    if (isPlayer) logEvent(st, `Your spy was captured in ${o.name}! ${capFirst(o.tribeName)} are furious with you.`, 'war', [a.id, o.id]);
     else if (o.id === st.player) { recordKnow(st, a.id, 'contact'); logEvent(st, `You caught a spy sent by ${a.tribeName} of ${a.name}!`, 'war', [a.id, o.id]); }
   } else if (isPlayer) {
     const c = spyCandidates(st, o); let min = Infinity; for (const x of c) min = Math.min(min, x.t);
@@ -1184,7 +1242,8 @@ function closeEmbassy(st, a, b, why) {
   if (a === st.player) recordKnow(st, b, 'full'); // what the embassy saw becomes a stale snapshot
   delete st.embassies[a][b];
   const A = st.nations[a], B = st.nations[b];
-  if (why) logEvent(st, why === 'expelled' ? `${capFirst(B.tribeName)} expelled the embassy of ${A.tribeName}.` : `${capFirst(B.tribeName)} closed the embassy of ${A.tribeName} as they withdrew.`, 'ally', [a, b], true);
+  const theirEmb = a === st.player ? 'your embassy' : `the embassy of ${A.tribeName}`;
+  if (why) logEvent(st, why === 'expelled' ? `${who(st, B, 1)} expelled ${theirEmb}.` : `${who(st, B, 1)} closed ${theirEmb} as ${B.id === st.player ? 'you' : 'they'} withdrew into isolation.`, 'ally', [a, b], true);
 }
 function purgeEmbassies(st, id) {
   delete st.embassies[id];
@@ -1196,7 +1255,8 @@ function openEmbassy(world, st, a, b) {
   (st.embassies[a.id] || (st.embassies[a.id] = {}))[b.id] = st.turn;
   st.stats.embassies = (st.stats.embassies || 0) + 1;
   if (b.id === st.player) { recordKnow(st, a.id, 'contact'); logEvent(st, `${capFirst(a.tribeName)} of ${a.name} opened an embassy with you; they now know your nation.`, 'ally', [a.id, b.id]); }
-  else logEvent(st, `${capFirst(a.tribeName)} opened an embassy in ${b.name} (cost ${fmtPop(c.cost)} people).`, 'ally', [a.id, b.id], true);
+  else if (a.id === st.player) logEvent(st, `You opened an embassy in ${b.name} (cost ${fmtPop(c.cost)} people).`, 'ally', [a.id, b.id]);
+  else logEvent(st, `${capFirst(a.tribeName)} opened an embassy in ${b.name}.`, 'ally', [a.id, b.id], true); // no cost: it would hint at their population
   collapseIfNeeded(world, st, a);
 }
 
@@ -1211,7 +1271,7 @@ function collapseIfNeeded(world, st, n) {
   purgeEmbassies(st, n.id); delete st.knowledge[n.id]; endWarsOf(st, n.id);
   st.stats.collapses++;
   if (n.id === st.player) st.playerFallen = true;
-  logEvent(st, `${capFirst(n.tribeName)} have collapsed. ${n.name} lies in ruins.`, 'fall', [n.id]);
+  logEvent(st, n.id === st.player ? `Your nation has collapsed. ${n.name} lies in ruins.` : `${capFirst(n.tribeName)} have collapsed. ${n.name} lies in ruins.`, 'fall', [n.id]);
 }
 
 function annex(world, st, a, d) {
@@ -1255,14 +1315,17 @@ function raid(world, st, a, d, plan) {
   const counts = {}; for (const id of plan) counts[id] = (counts[id] || 0) + 1;
   const txt = Object.keys(counts).map(id => RESOURCE_BY_ID[id].name + (counts[id] > 1 ? ' ×' + counts[id] : '')).join(', ');
   st.stats.raids = (st.stats.raids || 0) + 1;
-  logEvent(st, `${capFirst(a.tribeName)} raided ${d.tribeName}${txt ? ' and carried off ' + txt : ' but found nothing to take'}.`, 'war', [a.id, d.id], true);
+  logEvent(st, `${who(st, a, 1)} raided ${who(st, d)}${txt ? ' and carried off ' + txt : ' but found nothing to take'}.`, 'war', [a.id, d.id], true);
   if (a.id === st.player) recordKnow(st, d.id, 'full'); else if (d.id === st.player) recordKnow(st, a.id, 'full');
   recordKnowWarsChange(st, a.id, d.id);
 }
 function conquer(world, st, a, d) {
   a.pop = Math.round(a.pop * (1 - CONFIG.conquestCost));
   st.stats.conquests++;
-  logEvent(st, `${capFirst(a.tribeName)} took the land of ${d.name} at a cost of ${Math.round(CONFIG.conquestCost * 100)}% of their people; ${d.tribeName} join ${a.name}.`, 'war', [a.id, d.id]);
+  const cost = Math.round(CONFIG.conquestCost * 100);
+  logEvent(st, a.id === st.player ? `You took the land of ${d.name} (cost ${cost}% of your people); ${d.tribeName} join your nation.`
+    : d.id === st.player ? `${capFirst(a.tribeName)} took your land; your people join ${a.name}.`
+    : `${capFirst(a.tribeName)} took the land of ${d.name} at a cost of ${cost}% of their people; ${d.tribeName} join ${a.name}.`, 'war', [a.id, d.id]);
   annex(world, st, a, d);
 }
 // the player's answer to "Take the land?" after a victory
@@ -1271,7 +1334,8 @@ function resolveConquest(world, st, take) {
   if (!c) return;
   const a = st.nations[c.attacker], d = st.nations[c.defender];
   if (!a || !a.alive || !d || !d.alive) return;
-  if (take) conquer(world, st, a, d);
+  const w = warBetween(st, a.id, d.id), ok = !!w && w.a === a.id && scoreFor(w, a.id) >= CONFIG.conquestWarScore;
+  if (take && ok) conquer(world, st, a, d);
   else raid(world, st, a, d, raidPlan(a, d));
 }
 function doAttack(world, st, a, tgt, fromPlayer) {
@@ -1279,7 +1343,8 @@ function doAttack(world, st, a, tgt, fromPlayer) {
     const ruin = st.ruins[tgt.id] || { resources: {} }, got = Object.keys(ruin.resources);
     st.owner[tgt.id] = a.id; a.territories.push(tgt.id); addResources(a.resources, ruin.resources); delete st.ruins[tgt.id];
     st.stats.claims++;
-    logEvent(st, `${capFirst(a.tribeName)} claimed the ruins of ${world.territories[tgt.id].name}${got.length ? ' and found ' + resList(got) : ''}.`, 'war', [a.id]);
+    logEvent(st, `${who(st, a, 1)} claimed the ruins of ${world.territories[tgt.id].name}.`, 'war', [a.id]);
+    if (got.length) logEvent(st, `In the ruins of ${world.territories[tgt.id].name}, ${who(st, a)} found ${resList(got)}.`, 'war', [a.id], true);
     return;
   }
   const d = st.nations[tgt.id], B = CONFIG.battle;
@@ -1290,9 +1355,9 @@ function doAttack(world, st, a, tgt, fromPlayer) {
   const roll = () => B.randMin + rnd(st) * (B.randMax - B.randMin);
   if (!warBetween(st, a.id, d.id) && canRetaliate(st, a.id, d.id)) {
     delete st.retaliation[a.id][d.id];
-    (st.wars || (st.wars = [])).push({ a: a.id, b: d.id, start: st.turn, last: st.turn, battles: 0, lossA: 0, lossB: 0 });
+    (st.wars || (st.wars = [])).push(newWar(st, a.id, d.id));
     st.stats.warsDeclared = (st.stats.warsDeclared || 0) + 1;
-    const victim = d.id === st.player ? 'you' : d.tribeName;
+    const victim = who(st, d);
     const striker = a.id === st.player ? 'You' : a.isolated ? `A hidden nation (${a.tribeName})` : capFirst(a.tribeName);
     logEvent(st, `⚔ ${striker} struck back at ${victim} ${a.isolated ? 'from isolation' : 'for spying'}.`, 'war', [a.id, d.id]);
     closeEmbassy(st, a.id, d.id, 'expelled'); closeEmbassy(st, d.id, a.id, 'expelled');
@@ -1300,21 +1365,27 @@ function doAttack(world, st, a, tgt, fromPlayer) {
   const war = warBetween(st, a.id, d.id), pa = a.pop, pd = d.pop;
   (st.attackedBy || (st.attackedBy = {}))[d.id] = { by: a.id, turn: st.turn };
   const sa = baseStrength(a, 'attack') * roll(), sd = baseStrength(d, 'defend') * roll();
-  const reveal = wasHidden ? ` ${capFirst(d.tribeName)} were isolated; their lands are now revealed.` : '';
+  const reveal = wasHidden ? (d.id === st.player ? ' Your hidden lands are now revealed.' : ` ${capFirst(d.tribeName)} were isolated; their lands are now revealed.`) : '';
+  // each battle moves the war score by 20..40 toward the winner: more for a lopsided result
+  if (war) {
+    const W = CONFIG.war, shift = Math.round(W.scoreMin + W.scoreSpread * Math.min(1, Math.abs(Math.log(sa / sd)) / 3));
+    war.score = Math.max(-100, Math.min(100, (war.score || 0) + (sa > sd ? 1 : -1) * (war.a === a.id ? 1 : -1) * shift));
+  }
+  const score = war ? scoreFor(war, a.id) : 0;
+  const mayConquer = !!war && war.a === a.id && score >= CONFIG.conquestWarScore;
+  // battle casualties count toward the war's cost (measured before any raid or conquest changes populations)
+  const track = () => { if (!war) return; const la = pa - a.pop, ld = pd - d.pop; war.battles++; war.last = st.turn;
+    if (war.a === a.id) { war.lossA += la; war.lossB += ld; } else { war.lossA += ld; war.lossB += la; } };
   if (sa > sd) {
-    a.pop = Math.round(a.pop * (1 - B.winnerLoss)); d.pop = Math.round(d.pop * (1 - B.loserLoss));
-    logEvent(st, `${capFirst(a.tribeName)} defeated ${d.tribeName} in battle.${reveal}`, 'war', [a.id, d.id]);
-    if (a.id === st.player && fromPlayer) st.conquestChoice = { attacker: a.id, defender: d.id, raid: raidPlan(a, d) };
-    else if (aiWantsLand(world, st, a, d)) conquer(world, st, a, d);
+    a.pop = Math.round(a.pop * (1 - B.winnerLoss)); d.pop = Math.round(d.pop * (1 - B.loserLoss)); track();
+    const sc = war && (a.id === st.player || d.id === st.player || hasEmbassy(st, st.player, a.id) || hasEmbassy(st, st.player, d.id)) ? ` War score ${score > 0 ? '+' : ''}${score} for ${who(st, a)}.` : '';
+    logEvent(st, `${who(st, a, 1)} defeated ${who(st, d)} in battle.${reveal}${sc}`, 'war', [a.id, d.id]);
+    if (a.id === st.player && fromPlayer) st.conquestChoice = { attacker: a.id, defender: d.id, raid: raidPlan(a, d), score, mayConquer };
+    else if (mayConquer && aiWantsLand(world, st, a, d)) conquer(world, st, a, d);
     else raid(world, st, a, d);
   } else {
-    a.pop = Math.round(a.pop * (1 - B.loserLoss)); d.pop = Math.round(d.pop * (1 - B.winnerLoss));
-    logEvent(st, `${capFirst(d.tribeName)} repelled an attack by ${a.tribeName}.${reveal}`, 'war', [a.id, d.id]);
-  }
-  if (war) {
-    const la = pa - a.pop, ld = pd - d.pop;
-    war.battles++; war.last = st.turn;
-    if (war.a === a.id) { war.lossA += la; war.lossB += ld; } else { war.lossA += ld; war.lossB += la; }
+    a.pop = Math.round(a.pop * (1 - B.loserLoss)); d.pop = Math.round(d.pop * (1 - B.winnerLoss)); track();
+    logEvent(st, `${who(st, d, 1)} repelled an attack by ${who(st, a)}.${reveal}`, 'war', [a.id, d.id]);
   }
   if (a.id === st.player && d.alive) recordKnow(st, d.id, 'full');
   if (d.id === st.player && a.alive) recordKnow(st, a.id, 'full');
@@ -1336,7 +1407,7 @@ function doTrade(world, st, a, b, give, get) {
   b.resources[get]--; if (!b.resources[get]) delete b.resources[get];
   a.resources[get] = qtyOf(a, get) + 1; b.resources[give] = qtyOf(b, give) + 1;
   st.stats.trades++;
-  logEvent(st, `${capFirst(a.tribeName)} traded ${RESOURCE_BY_ID[give].name} to ${b.tribeName} for ${RESOURCE_BY_ID[get].name}.`, 'trade', [a.id, b.id], true);
+  logEvent(st, `${who(st, a, 1)} traded ${RESOURCE_BY_ID[give].name} to ${who(st, b)} for ${RESOURCE_BY_ID[get].name}.`, 'trade', [a.id, b.id], true);
   if (a.id === st.player) recordKnow(st, b.id, 'res', { id: get }); else if (b.id === st.player) recordKnow(st, a.id, 'res', { id: give });
 }
 // does giving one unit of `give` keep all of n's current needs?
@@ -1389,8 +1460,9 @@ function mergeNations(world, st, a, b) {
     const dup = activeWars(st).filter(x => x !== w && ((x.a === id && x.b === other) || (x.b === id && x.a === other)));
     for (const x of dup) endWar(st, x, 'merged');
   }
-  if (st.player === a.id || st.player === b.id) st.player = id;
-  logEvent(st, `${capFirst(a.tribeName)} and ${b.tribeName} united as ${n.name} (${n.tribeName}).`, 'ally', [id]);
+  const mineOld = st.player === a.id ? a : st.player === b.id ? b : null;
+  if (mineOld) st.player = id;
+  logEvent(st, mineOld ? `You and ${(mineOld === a ? b : a).tribeName} united as ${n.name} (${n.tribeName}).` : `${capFirst(a.tribeName)} and ${b.tribeName} united as ${n.name} (${n.tribeName}).`, 'ally', [id, a.id, b.id]);
   return n;
 }
 
@@ -1415,10 +1487,10 @@ function validTargets(world, st, nid, type) {
 function offerPeace(world, st, a, b) {
   const w = warBetween(st, a.id, b.id); if (!w) return;
   if (b.id === st.player) { st.pending.push({ type: 'peace', from: a.id }); return; }
-  const lossA = w.a === a.id ? w.lossA : w.lossB, lossB = w.a === a.id ? w.lossB : w.lossA;
-  const chance = lossB > lossA ? CONFIG.ai.playerPeaceAcceptIfLosing : CONFIG.war.acceptPeace[b.personality];
-  if (rnd(st) < chance) endWar(st, w, 'peace');
-  else logEvent(st, `${capFirst(b.tribeName)} rejected peace with ${a.tribeName}.`, 'war', [a.id, b.id]);
+  const forced = w.b === a.id && scoreFor(w, a.id) >= CONFIG.forcedPeaceScore; // a winning defender imposes peace
+  if (forced) endWar(st, w, 'forced');
+  else if (acceptsPeace(st, w, b)) endWar(st, w, 'peace');
+  else logEvent(st, `${who(st, b, 1)} rejected peace with ${who(st, a)}.`, 'war', [a.id, b.id]);
 }
 function applyAction(world, st, nid, act, fromPlayer) {
   const n = st.nations[nid]; if (!n || !n.alive) return;
@@ -1427,7 +1499,7 @@ function applyAction(world, st, nid, act, fromPlayer) {
   if (act.type === 'isolate') {
     n.isolated = !n.isolated; n.revealed = !n.isolated;
     if (n.isolated) for (const a in st.embassies) closeEmbassy(st, +a, nid, 'isolation');
-    logEvent(st, n.isolated ? `${capFirst(n.tribeName)} closed their borders and withdrew into isolation.` : `${capFirst(n.tribeName)} ended their isolation.`, 'info', [nid]);
+    logEvent(st, n.isolated ? `${who(st, n, 1)} closed ${theirs(st, n)} borders and withdrew into isolation.` : `${who(st, n, 1)} ended ${theirs(st, n)} isolation.`, 'info', [nid]);
     return;
   }
   if (act.type === 'pass' || !act.target) return;
@@ -1460,7 +1532,7 @@ function applyAction(world, st, nid, act, fromPlayer) {
   if (act.type === 'ally') {
     if (o.id === st.player && !fromPlayer) { recordKnow(st, nid, 'contact'); st.pending.push({ type: 'ally', from: nid }); return; }
     if (acceptsAlly(world, st, o, n)) mergeNations(world, st, n, o);
-    else logEvent(st, `${capFirst(o.tribeName)} rejected a union with ${n.tribeName}.`, 'ally', [nid, o.id], true);
+    else logEvent(st, `${who(st, o, 1)} rejected a union with ${who(st, n)}.`, 'ally', [nid, o.id], true);
   }
 }
 
@@ -1515,11 +1587,13 @@ function aiChoose(world, st, n, proposalsLeft) {
   // attack if already at war (or the target is the player); otherwise declare war first
   const W = CONFIG.war;
   const reach = enemies.concat(validTargets(world, st, n.id, 'war'));
+  let rest = false; // a turn at war spent on something other than fighting (trade, union, recovery)
   const pickAttack = (filter, ratio) => {
     const c = reach.filter(x => filter(N(x)) && strengthRatio(n, N(x)) >= ratio).sort((p, q) => strengthRatio(n, N(q)) - strengthRatio(n, N(p)));
     if (!c.length) return null;
     const t = c[0];
-    if (warBetween(st, n.id, t.id)) return { type: 'attack', target: t };
+    if (warBetween(st, n.id, t.id)) return rest ? null : { type: 'attack', target: t };
+    if (rest) return null;
     return R() < W.declareFactor[P] ? { type: 'war', target: t } : null;
   };
   // strike back at a nation whose spy we caught
@@ -1527,13 +1601,13 @@ function aiChoose(world, st, n, proposalsLeft) {
   for (const b of rights) { const t = enemies.find(x => x.id === b); if (t && strengthRatio(n, N(t)) >= 0.7 && R() < A.retaliateChance[P]) return { type: 'attack', target: t }; }
   // fight current wars
   const atWar = enemies.filter(x => warBetween(st, n.id, x.id)).sort((p, q) => strengthRatio(n, N(q)) - strengthRatio(n, N(p)));
-  if (atWar.length && strengthRatio(n, N(atWar[0])) >= W.attackRatio && R() < W.attackChance) return { type: 'attack', target: atWar[0] };
+  if (atWar.length && strengthRatio(n, N(atWar[0])) >= W.attackRatio) { if (R() < W.attackChance) return { type: 'attack', target: atWar[0] }; rest = true; }
   // revenge on a recent attacker
   const hit = st.attackedBy && st.attackedBy[n.id];
   const revenge = (by, chance) => {
     if (!st.nations[by] || !st.nations[by].alive || R() >= chance) return null;
     const t = reach.find(x => x.id === by);
-    if (!t || strengthRatio(n, N(t)) < W.revengeRatio) return null;
+    if (!t || rest || strengthRatio(n, N(t)) < W.revengeRatio) return null;
     return warBetween(st, n.id, by) ? { type: 'attack', target: t } : { type: 'war', target: t };
   };
   if (hit && st.turn - hit.turn <= W.revengeTurns) { const r = revenge(hit.by, W.revengeChance[P]); if (r) return r; }
@@ -1604,10 +1678,10 @@ function finishTurn(world, st) {
   for (const n of aliveNations(st)) {
     let r = growthRate(n);
     if (r > 0) r *= Math.max(0, 1 - n.pop / capacityOf(st, n));
-    r -= CONFIG.warWeariness * warsOf(st, n.id).length;
     n.pop = Math.max(0, Math.round(n.pop * (1 + r)));
     collapseIfNeeded(world, st, n);
   }
+  payWarUpkeep(world, st);
   warUpkeep(st);
   const me = st.player != null ? st.nations[st.player] : null;
   st.history.push({ t: st.turn, pop: me && me.alive ? me.pop : 0, nations: aliveNations(st).length });
@@ -2018,9 +2092,26 @@ function theyKnowLine(n) {
   const t = G().theyKnow && G().theyKnow[n.id], ids = t ? Object.keys(t) : [];
   return ids.length ? `<p class="sub">They know you have: ${ids.map(id => esc(RESOURCE_BY_ID[id].name)).join(', ')}</p>` : '';
 }
+// one war, as the player may see it: the score only if the player fights in it or has an embassy with a side
+function warItem(w) {
+  const g = G(), pl = g.player, A = g.nations[w.a], B = g.nations[w.b];
+  const mine = pl != null && (w.a === pl || w.b === pl), seen = mine || (pl != null && (hasEmbassy(g, pl, w.a) || hasEmbassy(g, pl, w.b)));
+  const nm = n => n.id === pl ? 'Your nation' : esc(n.name), turns = g.turn - w.start;
+  const meta = `${turns} turn${turns === 1 ? '' : 's'} · ${w.battles} battle${w.battles === 1 ? '' : 's'}`;
+  let score = '<small>score unknown</small>', bar = '';
+  if (seen) {
+    const sc = w.score || 0, lead = sc > 0 ? A : B;
+    score = sc === 0 ? 'even' : lead.id === pl ? `you are winning +${Math.abs(sc)}` : `${esc(lead.name)} winning +${Math.abs(sc)}`;
+    const col = (sc > 0 ? A : B).color, left = sc >= 0 ? 50 : 50 + sc / 2;
+    bar = `<span class="wbar${w.a === pl ? ' c60' : ''}" role="img" aria-label="war score ${sc > 0 ? '+' : ''}${sc} for ${esc(A.name)}"><i style="left:${left}%;width:${Math.abs(sc) / 2}%;background:${col}"></i></span>`;
+  }
+  let cost = '';
+  if (mine) { const me = g.nations[pl]; cost = `<div class="warcost">This war costs you about ${fmtPop(me.pop * upkeepRate(me))} people per turn${w.a === pl ? ` · you may take land at +${CONFIG.conquestWarScore}` : ''}.</div>`; }
+  return `<li${mine ? ' class="mine"' : ''}><b>${nm(A)}</b> vs <b>${nm(B)}</b>: ${score}${bar || '<br>'}<small>since turn ${w.start} · ${meta}</small>${cost}</li>`;
+}
 function warLine(n) {
   const ws = warsOf(G(), n.id); if (!ws.length) return '';
-  return `<p class="sub war">At war with: ${ws.map(w => { const o = G().nations[w.a === n.id ? w.b : w.a]; return `<b>${esc(o.name)}</b> (since turn ${w.start})`; }).join(', ')}</p>`;
+  return `<h3>At war</h3><ul class="wars">${ws.map(warItem).join('')}</ul>`;
 }
 function nationCard(n, opts = {}) {
   if (!n) return '';
@@ -2137,7 +2228,7 @@ function actionDetail(me, c) {
     return `<p class="hint">${est} If you win, choose: raid for ${Math.round(CONFIG.raidShare * 100)}% of their resources, or conquer everything for ${Math.round(CONFIG.conquestCost * 100)}% of your population. Losing costs you ${Math.round(CONFIG.battle.loserLoss * 100)}% of your people.${hasEmbassy(g, me.id, o.id) ? ' Attacking will get your embassy expelled.' : ''}</p>`;
   }
   if (c.type === 'ally') return `<p class="hint">Propose that ${esc(g.nations[t.id].name)} and your people become one nation, sharing all resources and talents. They agree if it fills one of their needs, or if both of you are weak and threatened.</p>`;
-  if (c.type === 'war') return `<p class="hint">Declare war on ${esc(g.nations[t.id].name)}. Everyone will hear of it, embassies between you close, and both sides may attack from next turn. Each war slows your growth by ${(CONFIG.warWeariness * 100).toFixed(1)} points a turn.</p>`;
+  if (c.type === 'war') return `<p class="hint">Declare war on ${esc(g.nations[t.id].name)}. Everyone will hear of it, embassies between you close, and both sides may attack from next turn. Every turn at war costs you about ${fmtPop(me.pop * upkeepRate(me))} people (${(upkeepRate(me) * 100).toFixed(1)}%), battle or not. You may raid after each win, but take land only once your war score reaches +${CONFIG.conquestWarScore} (usually 2–4 won battles).</p>`;
   if (c.type === 'peace') return `<p class="hint">Offer peace to ${esc(g.nations[t.id].name)}. A side that has lost more people is more willing.</p>`;
   if (c.type === 'spy') { const o = g.nations[t.id], cost = spyCost(me, o);
     return `<p class="hint">Spy on ${esc(o.name)}: costs <b>${cost.toLocaleString('en')} people</b>${hasTalent(me, 'diplomacy') ? ' (halved by your Diplomacy talent)' : ''}, <b>${Math.round(CONFIG.spyCatchChance * 100)}% risk of capture. If caught, they may attack you next turn without warning</b>, and hold a grudge for ${CONFIG.spyGrudgeTurns} turns. Success reveals one fact you do not know yet.</p>`; }
@@ -2197,11 +2288,11 @@ function renderBoard() {
 function renderWars() {
   const g = G(), el = $('wars'); if (!g) return;
   const ws = activeWars(g), ended = (g.wars || []).length - ws.length;
-  el.innerHTML = `<h3>World wars · ${ws.length} active${ended ? `, ${ended} ended` : ''}</h3>${ws.length ? `<ul class="wars">${ws.map(w => `<li><b>${esc(g.nations[w.a].name)}</b> vs <b>${esc(g.nations[w.b].name)}</b> <small>since turn ${w.start} · ${w.battles} battle${w.battles === 1 ? '' : 's'}</small></li>`).join('')}</ul>` : '<p class="none">The world is at peace.</p>'}`;
+  el.innerHTML = `<h3>World wars · ${ws.length} active${ended ? `, ${ended} ended` : ''}</h3>${ws.length ? `<ul class="wars">${ws.map(warItem).join('')}</ul>` : '<p class="none">The world is at peace.</p>'}`;
 }
 function renderLog() {
   const g = G(), el = $('log'); if (!g) return;
-  el.innerHTML = g.log.filter(e => !e.priv).slice().reverse().map(e => `<li class="k-${e.kind}${e.p ? ' p' : ''}"><b>Turn ${e.t}</b> ${esc(e.text)}</li>`).join('');
+  el.innerHTML = g.log.filter(e => !e.priv).slice().reverse().map(e => `<li class="k-${e.kind}${e.p ? ' p' : ''}"><b>Turn ${e.t}</b> ${e.p ? CROWN : ''}${esc(e.text)}</li>`).join('');
 }
 function renderHeader() {
   const g = G(); $('turn').textContent = g ? `Turn ${g.turn}` : '';
@@ -2228,15 +2319,16 @@ function playTurn(action) {
     modal(`<h2>${esc(o.name)} answer</h2><p>For your <b>${esc(RESOURCE_BY_ID[c.give].name)}</b> (value ${RESOURCE_BY_ID[c.give].value}) they offer one unit of <b>${esc(RESOURCE_BY_ID[c.get].name)}</b> (value ${RESOURCE_BY_ID[c.get].value}).</p><p class="sub">You now know they have ${esc(RESOURCE_BY_ID[c.get].name)}.</p>`,
       [['Decline', false], ['Accept', true]], ok => { resolveCounter(S.world, g, ok); finish(); });
   } else if (g.conquestChoice) {
-    const d = g.nations[g.conquestChoice.defender], me = g.nations[g.conquestChoice.attacker];
+    const d = g.nations[g.conquestChoice.defender], me = g.nations[g.conquestChoice.attacker], cq = g.conquestChoice;
     refreshMap(); renderAll();
     const plan = g.conquestChoice.raid, cnt = {}; plan.forEach(id => cnt[id] = (cnt[id] || 0) + 1);
     const allIds = Object.keys(d.resources).filter(id => d.resources[id] > 0);
     modal(`<h2>Victory over ${esc(d.tribeName)}</h2>
       <p><b>Raid</b> (take ${Math.round(CONFIG.raidShare * 100)}% of their resources) or <b>Conquer</b> (take everything, costs ${Math.round(CONFIG.conquestCost * 100)}% of your population)?</p>
+      <p class="sub">War score: <b>${cq.score > 0 ? '+' : ''}${cq.score}</b>. ${cq.mayConquer ? 'You may take their land.' : `You may take land once your score reaches +${CONFIG.conquestWarScore}.`}</p>
       <h3>A raid carries off</h3><div class="res">${Object.keys(cnt).length ? Object.keys(cnt).map(id => `${rb(id)}<span>${esc(RESOURCE_BY_ID[id].name)}</span><em>${cnt[id]} unit${cnt[id] > 1 ? 's' : ''}</em>`).join('') : '<span class="none" style="grid-column:1/-1">Nothing: they have no resources</span>'}</div>
       <h3>Conquest takes</h3><p class="sub">${esc(d.name)} with its ${fmtPop(d.pop)} people, ${d.talents.map(t => esc(TALENT_BY_ID[t].name)).join(', ')}, and all resources${allIds.length ? ` (${allIds.map(id => esc(RESOURCE_BY_ID[id].name) + (d.resources[id] > 1 ? ' ×' + d.resources[id] : '')).join(', ')})` : ''}. You lose about ${fmtPop(me.pop * CONFIG.conquestCost)} of your people.</p>`,
-      [['Raid', false], ['Conquer', true]], take => { resolveConquest(S.world, g, take); finish(); });
+      [['Raid', false], ['Conquer', true, cq.mayConquer ? null : { disabled: true, note: cq.score == null ? 'Not at war' : (() => { const w = warBetween(g, me.id, d.id); return w && w.a !== me.id ? 'Only the side that declared the war can take land' : `Need war score +${CONFIG.conquestWarScore} (now ${cq.score > 0 ? '+' : ''}${cq.score})`; })() }]], take => { resolveConquest(S.world, g, take); finish(); });
   } else finish();
 }
 function showProposals() {
@@ -2250,25 +2342,30 @@ function showProposals() {
   if (p.type === 'caught') return modal(`<h2>You caught a spy</h2><p>You caught a spy sent by <b>${who}</b>! You may attack them this turn without declaring war${playerNation() && playerNation().isolated ? ', and without leaving isolation' : ''}.</p>`, [['Understood', true]], v => { next(v); S.choice = { type: 'attack' }; renderActions(); draw(); });
   const body = p.type === 'trade'
     ? `<p><b>${who}</b> offer one unit of <b>${esc(RESOURCE_BY_ID[p.give].name)}</b> in exchange for one unit of your <b>${esc(RESOURCE_BY_ID[p.get].name)}</b>.</p>`
-    : p.type === 'peace' ? `<p><b>${who}</b> offer to end the war between you.</p>`
+    : p.type === 'peace' ? (p.forced ? `<p><b>${who}</b> are beaten (war score ${(() => { const w = warBetween(g, a.id, g.player); return w ? '+' + scoreFor(w, g.player) : ''; })()} for you) and must accept peace if you grant it. Decline to keep raiding them.</p>` : `<p><b>${who}</b> offer to end the war between you.</p>`)
     : `<p><b>${who}</b> propose that your peoples unite as one nation, sharing all lands, resources and talents. You would lead the new nation.</p>`;
   modal(`<h2>${p.type === 'trade' ? 'Trade offer' : p.type === 'peace' ? 'Peace offer' : 'Proposal of union'}</h2>${body}<div class="card">${nationCard(a)}</div>`, [['Decline', false], ['Accept', true]], next);
 }
 function modal(html, buttons, cb) {
   const m = $('modal');
-  m.innerHTML = `<div class="dlg" role="dialog" aria-modal="true">${html}<div class="btns">${buttons.map(([l], i) => `<button type="button" data-i="${i}" class="${i === buttons.length - 1 ? 'pri' : ''}">${esc(l)}</button>`).join('')}</div></div>`;
+  m.innerHTML = `<div class="dlg" role="dialog" aria-modal="true">${html}<div class="btns">${buttons.map(([l, , o], i) => `<button type="button" data-i="${i}" class="${i === buttons.length - 1 ? 'pri' : ''}"${o && o.disabled ? ' disabled' : ''}${o && o.note ? ` title="${esc(o.note)}"` : ''}>${esc(l)}${o && o.note ? `<small>${esc(o.note)}</small>` : ''}</button>`).join('')}</div></div>`;
   m.hidden = false;
   m.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { m.hidden = true; m.innerHTML = ''; cb(buttons[+b.dataset.i][1]); });
-  const last = m.querySelector('.btns button:last-child'); if (last) last.focus();
+  const last = [...m.querySelectorAll('.btns button:not([disabled])')].pop(); if (last) last.focus();
 }
 
 /* ---------------------------- persistence ---------------------------- */
-function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(G())); } catch (e) { /* storage unavailable: play continues unsaved */ } }
+function save() { try { const g = G(); if (!g) return; localStorage.setItem(SAVE_KEY, JSON.stringify(g)); } catch (e) { /* storage unavailable: play continues unsaved */ } }
 function readSave() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (!s || s.v !== 1 || !s.nations) return null;
-    s.embassies = s.embassies || {}; s.wars = s.wars || []; s.knowledge = s.knowledge || {}; // games saved before fog of war
+    // games saved under older rules: default every newer field so they still load
+    s.embassies = s.embassies || {}; s.wars = s.wars || []; s.knowledge = s.knowledge || {};
+    for (const k of ['grudges', 'retaliation', 'theyKnow', 'attackedBy', 'ruins', 'stats']) s[k] = s[k] || {};
+    s.pending = Array.isArray(s.pending) ? s.pending : []; s.log = Array.isArray(s.log) ? s.log : []; s.history = Array.isArray(s.history) ? s.history : [];
     for (const k of Object.values(s.knowledge)) { k.facts = k.facts || {}; k.res = k.res || {}; }
+    for (const w of s.wars) { w.score = w.score || 0; w.upA = w.upA || 0; w.upB = w.upB || 0; w.lossA = w.lossA || 0; w.lossB = w.lossB || 0; w.battles = w.battles || 0; if (w.last == null) w.last = w.start; }
+    for (const id in s.embassies) if (!s.nations[id]) delete s.embassies[id];
     return s;
   } catch (e) { return null; }
 }
@@ -2375,9 +2472,10 @@ renderLegend();
   const urlSeed = qs || (hs && hs[1]);
   const saved = readSave();
   if (saved) {
+    const oldRules = !(saved.saveVersion >= SAVE_VERSION);
     startGame(saved.seed, saved);
     const me = saved.player != null ? saved.nations[saved.player] : null;
-    modal(`<h2>Welcome back</h2><p>Continue your game on seed <b>${esc(saved.seed)}</b>, turn ${saved.turn}${me ? `, leading ${esc(me.tribeName)} of ${esc(me.name)}` : ''}? Or start a new game${urlSeed && urlSeed !== saved.seed ? ` on seed <b>${esc(urlSeed)}</b>` : ''}.</p>`,
+    modal(`<h2>${oldRules ? 'Saved game from older rules' : 'Welcome back'}</h2>${oldRules ? '<p class="oldsave"><b>This saved game was started under older rules. Some early events followed the old rules. Continue anyway, or start a New game?</b></p>' : ''}<p>Continue your game on seed <b>${esc(saved.seed)}</b>, turn ${saved.turn}${me ? `, leading your nation, ${esc(me.name)}` : ''}? Or start a new game${urlSeed && urlSeed !== saved.seed ? ` on seed <b>${esc(urlSeed)}</b>` : ''}.</p>`,
       [['New game', false], ['Continue', true]], cont => { if (!cont) startGame(urlSeed && urlSeed !== saved.seed ? urlSeed : newSeed()); });
   } else startGame(urlSeed || newSeed());
 }
